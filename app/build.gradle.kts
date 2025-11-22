@@ -22,6 +22,12 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 
     buildTypes {
         release {
@@ -73,6 +79,9 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.navigation.compose)
     
+    // Navigation
+    implementation(libs.androidx.navigation.compose)
+    
     // Room
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
@@ -97,7 +106,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockito.core)
-    testImplementation(libs.mockito.inline)
+    // mockito-inline removed - not needed for current tests (only needed for mocking final classes)
     testImplementation(libs.mockito.kotlin)
     testImplementation(libs.turbine)
     
