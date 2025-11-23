@@ -145,7 +145,13 @@ private fun PeriodSelector(
                 FilterChip(
                     selected = selectedPeriod == period,
                     onClick = { onPeriodSelected(period) },
-                    label = { Text(period.displayName) },
+                    label = { 
+                        Text(
+                            text = period.displayName,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1
+                        )
+                    },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -194,12 +200,16 @@ private fun StatisticsCards(
         }
         StatisticCard(
             title = "Change vs Previous Period",
-            value = WeightFormatter.formatWeightChange(statistics.weightChange, userSettings?.weightUnit),
+            value = statistics.weightChange?.let { 
+                WeightFormatter.formatWeightChange(it, userSettings?.weightUnit) 
+            } ?: "N/A",
             modifier = Modifier.fillMaxWidth()
         )
         StatisticCard(
             title = "Total Change",
-            value = WeightFormatter.formatWeightChange(statistics.averageWeightChange, userSettings?.weightUnit),
+            value = statistics.averageWeightChange?.let { 
+                WeightFormatter.formatWeightChange(it, userSettings?.weightUnit) 
+            } ?: "N/A",
             modifier = Modifier.fillMaxWidth()
         )
     }

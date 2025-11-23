@@ -5,6 +5,8 @@ import com.n0wa.gesundme.domain.model.WeightEntry
 import com.n0wa.gesundme.domain.model.WeightStatistics
 import com.n0wa.gesundme.domain.model.WeightUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Before
 import org.junit.Test
 
@@ -31,8 +33,8 @@ class CalculateStatisticsUseCaseTest {
         assertEquals(0f, result.maxWeight, 0.01f)
         assertEquals(0f, result.averageWeight, 0.01f)
         assertEquals(0f, result.bmi, 0.01f)
-        assertEquals(0f, result.weightChange, 0.01f)
-        assertEquals(0f, result.averageWeightChange, 0.01f)
+        assertNull(result.weightChange)
+        assertNull(result.averageWeightChange)
     }
 
     @Test
@@ -51,8 +53,8 @@ class CalculateStatisticsUseCaseTest {
         assertEquals(70.0f, result.averageWeight, 0.01f)
         val expectedBmi = 70.0f / (1.7f * 1.7f)
         assertEquals(expectedBmi, result.bmi, 0.01f)
-        assertEquals(0f, result.weightChange, 0.01f)
-        assertEquals(0f, result.averageWeightChange, 0.01f)
+        assertNull(result.weightChange) // No previous period data
+        assertNull(result.averageWeightChange) // Requires at least 2 entries
     }
 
     @Test
@@ -123,11 +125,12 @@ class CalculateStatisticsUseCaseTest {
         val currentAverage = 71.0f // (70 + 72) / 2
         val previousAverage = 68.5f // (68 + 69) / 2
         val expectedChange = currentAverage - previousAverage
-        assertEquals(expectedChange, result.weightChange, 0.01f)
+        assertNotNull(result.weightChange)
+        assertEquals(expectedChange, result.weightChange!!, 0.01f)
     }
 
     @Test
-    fun `invoke returns zero weight change when no previous period`() {
+    fun `invoke returns null weight change when no previous period`() {
         // Given
         val entries = listOf(WeightEntry(1L, 1000L, 70.0f))
         val settings = UserSettings(WeightUnit.KG, 170)
@@ -136,11 +139,11 @@ class CalculateStatisticsUseCaseTest {
         val result = useCase(entries, settings, null)
 
         // Then
-        assertEquals(0f, result.weightChange, 0.01f)
+        assertNull(result.weightChange) // No previous period data available
     }
 
     @Test
-    fun `invoke returns zero weight change when previous period is empty`() {
+    fun `invoke returns null weight change when previous period is empty`() {
         // Given
         val entries = listOf(WeightEntry(1L, 1000L, 70.0f))
         val settings = UserSettings(WeightUnit.KG, 170)
@@ -149,7 +152,7 @@ class CalculateStatisticsUseCaseTest {
         val result = useCase(entries, settings, emptyList())
 
         // Then
-        assertEquals(0f, result.weightChange, 0.01f)
+        assertNull(result.weightChange) // No previous period data available
     }
 
     @Test
@@ -167,11 +170,12 @@ class CalculateStatisticsUseCaseTest {
 
         // Then
         val expectedChange = 75.0f - 70.0f // last - first
-        assertEquals(expectedChange, result.averageWeightChange, 0.01f)
+        assertNotNull(result.averageWeightChange)
+        assertEquals(expectedChange, result.averageWeightChange!!, 0.01f)
     }
 
     @Test
-    fun `invoke returns zero average weight change for single entry`() {
+    fun `invoke returns null average weight change for single entry`() {
         // Given
         val entries = listOf(WeightEntry(1L, 1000L, 70.0f))
         val settings = UserSettings(WeightUnit.KG, 170)
@@ -180,7 +184,7 @@ class CalculateStatisticsUseCaseTest {
         val result = useCase(entries, settings)
 
         // Then
-        assertEquals(0f, result.averageWeightChange, 0.01f)
+        assertNull(result.averageWeightChange) // Requires at least 2 entries to calculate change
     }
 
     @Test
@@ -200,7 +204,8 @@ class CalculateStatisticsUseCaseTest {
         assertEquals(70.0f, result.minWeight, 0.01f)
         assertEquals(70.0f, result.maxWeight, 0.01f)
         assertEquals(70.0f, result.averageWeight, 0.01f)
-        assertEquals(0f, result.averageWeightChange, 0.01f)
+        assertNotNull(result.averageWeightChange) // All entries same weight, so change is 0
+        assertEquals(0f, result.averageWeightChange!!, 0.01f)
     }
 
     @Test
@@ -221,7 +226,8 @@ class CalculateStatisticsUseCaseTest {
         assertEquals(70.0f, result.minWeight, 0.01f)
         assertEquals(75.0f, result.maxWeight, 0.01f)
         val expectedChange = 75.0f - 70.0f // sorted: first(1000L) to last(3000L)
-        assertEquals(expectedChange, result.averageWeightChange, 0.01f)
+        assertNotNull(result.averageWeightChange)
+        assertEquals(expectedChange, result.averageWeightChange!!, 0.01f)
     }
 }
 

@@ -1,0 +1,14 @@
+package com.n0wa.gesundme.presentation.screens.settings
+
+import com.n0wa.gesundme.domain.model.WeightUnit
+
+data class SettingsUiState(
+    val isLoading: Boolean = false,
+    val weightUnit: WeightUnit = WeightUnit.KG,
+    val heightCm: Int = 170,
+    val heightInput: String = "170",
+    val errorMessage: String? = null,
+    val successMessage: String? = null,
+    val isSaveEnabled: Boolean = true
+)
+

@@ -5,7 +5,7 @@ data class WeightStatistics(
     val maxWeight: Float,
     val averageWeight: Float,
     val bmi: Float,
-    val weightChange: Float,           // vs previous period
-    val averageWeightChange: Float     // change from first to last entry
+    val weightChange: Float?,          // vs previous period (null if no previous period data)
+    val averageWeightChange: Float?   // change from first to last entry (null if less than 2 entries)
 )
 

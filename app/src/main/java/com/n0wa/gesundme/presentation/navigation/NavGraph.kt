@@ -1,13 +1,16 @@
 package com.n0wa.gesundme.presentation.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.n0wa.gesundme.presentation.screens.add_edit_weight.AddEditWeightScreen
 import com.n0wa.gesundme.presentation.screens.main.MainScreen
+import com.n0wa.gesundme.presentation.screens.settings.SettingsScreen
 import com.n0wa.gesundme.presentation.screens.statistics.StatisticsScreen
 
 @Composable
@@ -16,14 +19,26 @@ fun NavGraph(navController: NavHostController) {
         navController = navController,
         startDestination = Screen.Main.route
     ) {
-        composable(Screen.Main.route) {
+        composable(Screen.Main.route) { backStackEntry ->
+            val mainViewModel: com.n0wa.gesundme.presentation.viewmodel.MainViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+            
+            // Refresh when returning from AddEditWeight screen
+            LaunchedEffect(backStackEntry.savedStateHandle.get<Boolean>("refresh")) {
+                val shouldRefresh = backStackEntry.savedStateHandle.get<Boolean>("refresh") ?: false
+                if (shouldRefresh) {
+                    mainViewModel.refresh()
+                    backStackEntry.savedStateHandle.remove<Boolean>("refresh")
+                }
+            }
+            
             MainScreen(
                 onAddWeightClick = {
                     navController.navigate(Screen.AddEditWeight.createRoute())
                 },
                 onStatisticsClick = {
                     navController.navigate(Screen.Statistics.route)
-                }
+                },
+                viewModel = mainViewModel
             )
         }
         
@@ -38,7 +53,11 @@ fun NavGraph(navController: NavHostController) {
         ) { backStackEntry ->
             val entryId = backStackEntry.arguments?.getLong("entryId") ?: -1L
             AddEditWeightScreen(
-                onBackClick = { navController.popBackStack() },
+                onBackClick = { 
+                    // Set refresh flag before navigating back
+                    navController.previousBackStackEntry?.savedStateHandle?.set("refresh", true)
+                    navController.popBackStack()
+                },
                 entryId = if (entryId == -1L) null else entryId
             )
         }
@@ -47,8 +66,14 @@ fun NavGraph(navController: NavHostController) {
             StatisticsScreen(
                 onBackClick = { navController.popBackStack() },
                 onSettingsClick = {
-                    // TODO: Navigate to settings screen when implemented
+                    navController.navigate(Screen.Settings.route)
                 }
+            )
+        }
+        
+        composable(Screen.Settings.route) {
+            SettingsScreen(
+                onBackClick = { navController.popBackStack() }
             )
         }
     }

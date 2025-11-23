@@ -1,0 +1,127 @@
+package com.n0wa.gesundme.presentation.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.n0wa.gesundme.di.UseCases
+import com.n0wa.gesundme.domain.model.UserSettings
+import com.n0wa.gesundme.domain.model.WeightUnit
+import com.n0wa.gesundme.presentation.screens.settings.SettingsUiState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val useCases: UseCases
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(SettingsUiState())
+    val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    init {
+        loadSettings()
+    }
+
+    private fun loadSettings() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            
+            useCases.getUserSettings()
+                .catch { e ->
+                    _uiState.update { 
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = "Failed to load settings: ${e.message}"
+                        )
+                    }
+                }
+                .collect { settings ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            weightUnit = settings.weightUnit,
+                            heightCm = settings.heightCm,
+                            heightInput = settings.heightCm.toString(),
+                            errorMessage = null
+                        )
+                    }
+                }
+        }
+    }
+
+    fun updateWeightUnit(unit: WeightUnit) {
+        _uiState.update { 
+            it.copy(
+                weightUnit = unit,
+                successMessage = null // Clear success message when settings change
+            )
+        }
+    }
+
+    fun updateHeightInput(height: String) {
+        val heightValue = height.toIntOrNull()
+        val isValid = heightValue != null && heightValue > 0 && heightValue <= 300
+        
+        _uiState.update {
+            it.copy(
+                heightInput = height,
+                heightCm = heightValue ?: it.heightCm,
+                isSaveEnabled = isValid,
+                errorMessage = if (height.isNotEmpty() && !isValid) {
+                    "Height must be between 1 and 300 cm"
+                } else null,
+                successMessage = null // Clear success message when settings change
+            )
+        }
+    }
+
+    fun saveSettings() {
+        viewModelScope.launch {
+            val currentState = _uiState.value
+            
+            val heightValue = currentState.heightInput.toIntOrNull()
+            if (heightValue == null || heightValue <= 0 || heightValue > 300) {
+                _uiState.update {
+                    it.copy(errorMessage = "Please enter a valid height (1-300 cm)")
+                }
+                return@launch
+            }
+
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+
+            try {
+                val settings = UserSettings(
+                    weightUnit = currentState.weightUnit,
+                    heightCm = heightValue
+                )
+                
+                useCases.updateUserSettings(settings)
+                
+                _uiState.update { 
+                    it.copy(
+                        isLoading = false,
+                        heightCm = heightValue,
+                        successMessage = "Settings successfully saved"
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "Failed to save settings: ${e.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearError() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+}
+

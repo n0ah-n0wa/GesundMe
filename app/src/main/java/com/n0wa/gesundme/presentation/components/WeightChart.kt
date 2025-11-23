@@ -33,7 +33,11 @@ fun WeightChart(
         return
     }
 
+    // Ensure we have at least one entry (already checked above, but extra safety)
     val sortedEntries = entries.sortedBy { it.timestamp }
+    
+    // For single entry, we can still show the chart, but skip average line
+    val hasMultipleEntries = sortedEntries.size > 1
     val weightUnit = userSettings?.weightUnit ?: WeightUnit.KG
     
     // Convert entries to chart data
@@ -74,7 +78,8 @@ fun WeightChart(
     }
 
     // Combine main line and average line into single chart
-    val combinedChartModel = if (statistics != null) {
+    // Only show average line if we have multiple entries and statistics
+    val combinedChartModel = if (statistics != null && hasMultipleEntries) {
         entryModelOf(
             chartEntries, // Main weight line (series 0)
             averageLineEntries // Average line (series 1)
@@ -93,8 +98,8 @@ fun WeightChart(
                         lineThickness = 3.dp,
                         pointSize = 6.dp
                     ),
-                    // Average dashed line (only if statistics available)
-                    if (statistics != null) {
+                    // Average dashed line (only if statistics available and multiple entries)
+                    if (statistics != null && hasMultipleEntries) {
                         lineSpec(
                             lineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
                             lineThickness = 2.dp,

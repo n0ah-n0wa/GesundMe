@@ -16,8 +16,8 @@ class CalculateStatisticsUseCase {
                 maxWeight = 0f,
                 averageWeight = 0f,
                 bmi = 0f,
-                weightChange = 0f,
-                averageWeightChange = 0f
+                weightChange = null,
+                averageWeightChange = null
             )
         }
 
@@ -30,20 +30,21 @@ class CalculateStatisticsUseCase {
         val heightMeters = settings.heightCm / 100f
         val bmi = if (heightMeters > 0) averageWeight / (heightMeters * heightMeters) else 0f
 
-        // Calculate weight change vs previous period
+        // Calculate weight change vs previous period (null if no previous period data)
         val weightChange = if (previousPeriodEntries?.isNotEmpty() == true) {
             val previousAverage = previousPeriodEntries.map { it.weightKg }.average().toFloat()
             averageWeight - previousAverage
         } else {
-            0f
+            null
         }
 
         // Calculate average weight change (difference between first and last entry)
+        // Returns null if less than 2 entries (requires at least 2 entries to calculate change)
         val averageWeightChange = if (entries.size > 1) {
             val sortedEntries = entries.sortedBy { it.timestamp }
             sortedEntries.last().weightKg - sortedEntries.first().weightKg
         } else {
-            0f
+            null
         }
 
         return WeightStatistics(

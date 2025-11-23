@@ -7,4 +7,5 @@ sealed class Screen(val route: String) {
             "add_edit_weight/${entryId ?: -1L}"
     }
     object Statistics : Screen("statistics")
+    object Settings : Screen("settings")
 }
