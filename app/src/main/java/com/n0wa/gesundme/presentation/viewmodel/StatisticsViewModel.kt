@@ -55,42 +55,32 @@ class StatisticsViewModel @Inject constructor(
 
             combine(
                 useCases.getWeightsForPeriod(startTime, endTime),
-                useCases.getWeightsForPeriod(previousStartTime, previousEndTime)
-            ) { entries, previousEntries ->
-                val settings = _uiState.value.userSettings
-                if (settings != null) {
-                    try {
-                        val statistics = useCases.calculateStatistics(
-                            entries = entries,
-                            settings = settings,
-                            previousPeriodEntries = previousEntries
-                        )
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                entries = entries.sortedBy { it.timestamp },
-                                previousPeriodEntries = previousEntries,
-                                statistics = statistics
-                            )
-                        }
-                    } catch (e: Exception) {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                errorMessage = "Failed to calculate statistics: ${e.message}",
-                                entries = entries.sortedBy { it.timestamp },
-                                previousPeriodEntries = previousEntries
-                            )
-                        }
-                    }
-                } else {
-                    // If settings are not loaded yet, show entries but no statistics
-                    _uiState.update { 
+                useCases.getWeightsForPeriod(previousStartTime, previousEndTime),
+                useCases.getUserSettings()
+            ) { entries, previousEntries, settings ->
+                try {
+                    val statistics = useCases.calculateStatistics(
+                        entries = entries,
+                        settings = settings,
+                        previousPeriodEntries = previousEntries
+                    )
+                    _uiState.update {
                         it.copy(
                             isLoading = false,
                             entries = entries.sortedBy { it.timestamp },
                             previousPeriodEntries = previousEntries,
-                            statistics = null
+                            statistics = statistics,
+                            userSettings = settings
+                        )
+                    }
+                } catch (e: Exception) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = "Failed to calculate statistics: ${e.message}",
+                            entries = entries.sortedBy { it.timestamp },
+                            previousPeriodEntries = previousEntries,
+                            userSettings = settings
                         )
                     }
                 }
