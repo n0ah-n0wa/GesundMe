@@ -40,6 +40,9 @@ The application follows **Clean Architecture** principles, ensuring maintainabil
   - Delete weight entries
   - Unlimited entries per day
   - Automatic validation (weight > 0, no future dates)
+  - **Date Selection**: Calendar picker with year/month/day selection for past dates
+  - **Time Input**: Manual time entry with validation (00:00-23:59 format)
+  - **Flexible Input**: Supports both comma and period as decimal separator (e.g., 81,2 or 81.2)
 
 - **📊 Statistics & Analytics**
 
@@ -64,6 +67,9 @@ The application follows **Clean Architecture** principles, ensuring maintainabil
   - Display average weight trend line (dashed)
   - Support for multiple time periods
   - Unit conversion (KG/LBS) for display
+  - **Touch Interaction**: Tap or drag on the chart to view specific date and weight values
+  - **Date Format**: Timestamps displayed in dd.mm format (e.g., 26.12)
+  - **Interactive Tooltip**: Real-time display of date and weight when interacting with the chart
 
 - **⚙️ User Settings**
   - Weight unit preference (KG/LBS)
@@ -271,7 +277,7 @@ _Placeholder for main screen showing last weight entry and mini chart_
 
 <!-- ![Add Weight Screen](screenshots/add_weight_screen.png) -->
 
-_Placeholder for add/edit weight entry screen_
+_Add/edit weight entry screen with date picker, time input, and weight entry fields. Supports past date selection and flexible decimal input._
 
 ### Statistics Screen
 
@@ -283,7 +289,7 @@ _Placeholder for statistics screen with charts and metrics_
 
 <!-- ![Chart View](screenshots/chart_view.png) -->
 
-_Placeholder for detailed weight trend chart_
+_Interactive weight trend chart with touch/drag support. Tap or drag to view specific date and weight values. Dates displayed in dd.mm format._
 
 ---
 
@@ -298,13 +304,12 @@ _Placeholder for detailed weight trend chart_
 - [x] User settings (weight unit, height)
 - [x] Unit tests for domain layer
 - [x] Material 3 UI design
-
-### 🔄 In Progress
-
-- [ ] Navigation implementation
-- [ ] Date/Time picker dialogs
-- [ ] Settings screen UI
-- [ ] App icon and branding
+- [x] Date picker dialog with calendar selection (year/month/day)
+- [x] Time input field with validation (00:00-23:59)
+- [x] Support for past date/time selection in weight entries
+- [x] Comma/period decimal separator support in weight input
+- [x] Enhanced chart interactivity with touch/drag tooltips
+- [x] Chart date format updated to dd.mm format
 
 ### 📋 Planned Features
 

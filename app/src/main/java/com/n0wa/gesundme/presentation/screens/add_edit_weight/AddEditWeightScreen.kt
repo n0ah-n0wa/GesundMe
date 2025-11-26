@@ -32,6 +32,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.n0wa.gesundme.domain.model.WeightUnit
+import com.n0wa.gesundme.presentation.components.DatePickerDialog
+import com.n0wa.gesundme.presentation.components.TimeInputField
 import com.n0wa.gesundme.presentation.util.DateFormatter
 import com.n0wa.gesundme.presentation.viewmodel.AddEditWeightViewModel
 
@@ -64,13 +66,23 @@ fun AddEditWeightScreen(
             uiState = uiState,
             onWeightChange = viewModel::updateWeight,
             onDateChange = viewModel::updateDate,
-            onTimeChange = viewModel::updateTime,
+            onTimeStringChange = viewModel::updateTimeString,
+            onShowDatePicker = viewModel::showDatePicker,
             onSaveClick = {
                 viewModel.saveEntry()
                 onBackClick()
             },
             modifier = Modifier.padding(paddingValues)
         )
+        
+        // Date Picker Dialog
+        if (uiState.showDatePicker) {
+            DatePickerDialog(
+                selectedDateMillis = uiState.selectedDateMillis,
+                onDateSelected = viewModel::updateDate,
+                onDismiss = viewModel::hideDatePicker
+            )
+        }
     }
 }
 
@@ -79,7 +91,8 @@ private fun AddEditWeightScreenContent(
     uiState: AddEditWeightUiState,
     onWeightChange: (String) -> Unit,
     onDateChange: (Long) -> Unit,
-    onTimeChange: (Long) -> Unit,
+    onTimeStringChange: (String) -> Unit,
+    onShowDatePicker: () -> Unit,
     onSaveClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -108,13 +121,14 @@ private fun AddEditWeightScreenContent(
             // Date Picker Card
             DatePickerCard(
                 selectedDateMillis = uiState.selectedDateMillis,
-                onDateChange = onDateChange
+                onDateClick = onShowDatePicker
             )
 
-            // Time Picker Card
-            TimePickerCard(
-                selectedTimeMillis = uiState.selectedTimeMillis,
-                onTimeChange = onTimeChange
+            // Time Input Card
+            TimeInputCard(
+                timeString = uiState.timeString,
+                onTimeStringChange = onTimeStringChange,
+                validationError = uiState.timeValidationError
             )
 
             // Save Button
@@ -180,15 +194,12 @@ private fun WeightInputCard(
 @Composable
 private fun DatePickerCard(
     selectedDateMillis: Long,
-    onDateChange: (Long) -> Unit
+    onDateClick: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable {
-                // Date picker will be implemented with actual date picker dialog
-                // For now, this is a placeholder
-            },
+            .clickable(onClick = onDateClick),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
@@ -210,17 +221,13 @@ private fun DatePickerCard(
 }
 
 @Composable
-private fun TimePickerCard(
-    selectedTimeMillis: Long,
-    onTimeChange: (Long) -> Unit
+private fun TimeInputCard(
+    timeString: String,
+    onTimeStringChange: (String) -> Unit,
+    validationError: String?
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                // Time picker will be implemented with actual time picker dialog
-                // For now, this is a placeholder
-            },
+        modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
@@ -233,9 +240,11 @@ private fun TimePickerCard(
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = DateFormatter.formatTime(selectedTimeMillis),
-                style = MaterialTheme.typography.bodyLarge
+            TimeInputField(
+                timeString = timeString,
+                onTimeChange = onTimeStringChange,
+                errorMessage = validationError,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }

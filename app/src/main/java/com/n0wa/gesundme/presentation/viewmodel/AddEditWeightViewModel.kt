@@ -21,11 +21,83 @@ class AddEditWeightViewModel @Inject constructor(
     private val useCases: UseCases
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AddEditWeightUiState())
+    private val _uiState = MutableStateFlow(
+        AddEditWeightUiState(
+            timeString = formatTimeFromMillis(System.currentTimeMillis())
+        )
+    )
     val uiState: StateFlow<AddEditWeightUiState> = _uiState.asStateFlow()
 
     init {
         loadUserSettings()
+    }
+    
+    companion object {
+        fun formatTimeFromMillis(millis: Long): String {
+            val calendar = Calendar.getInstance().apply {
+                timeInMillis = millis
+            }
+            val hour = calendar.get(Calendar.HOUR_OF_DAY)
+            val minute = calendar.get(Calendar.MINUTE)
+            return String.format("%02d:%02d", hour, minute)
+        }
+    }
+    
+    private fun validateTimeString(timeString: String): String? {
+        if (timeString.isEmpty()) {
+            return "Please enter a time"
+        }
+        
+        // Check format HH:mm
+        val parts = timeString.split(":")
+        if (parts.size != 2) {
+            return "Please enter time in format HH:mm (e.g., 14:30)"
+        }
+        
+        val hourStr = parts[0]
+        val minuteStr = parts[1]
+        
+        if (hourStr.length != 2 || minuteStr.length != 2) {
+            return "Please enter time in format HH:mm (e.g., 14:30)"
+        }
+        
+        val hour = hourStr.toIntOrNull()
+        val minute = minuteStr.toIntOrNull()
+        
+        if (hour == null || minute == null) {
+            return "Please enter valid numbers for time"
+        }
+        
+        if (hour < 0 || hour > 23) {
+            return "Hour must be between 00 and 23"
+        }
+        
+        if (minute < 0 || minute > 59) {
+            return "Minute must be between 00 and 59"
+        }
+        
+        return null // Valid
+    }
+    
+    private fun parseTimeString(timeString: String, dateMillis: Long): Long? {
+        val validationError = validateTimeString(timeString)
+        if (validationError != null) {
+            return null
+        }
+        
+        val parts = timeString.split(":")
+        val hour = parts[0].toInt()
+        val minute = parts[1].toInt()
+        
+        val calendar = Calendar.getInstance().apply {
+            timeInMillis = dateMillis
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        
+        return calendar.timeInMillis
     }
 
     private fun loadUserSettings() {
@@ -60,6 +132,7 @@ class AddEditWeightViewModel @Inject constructor(
                         val calendar = Calendar.getInstance().apply {
                             timeInMillis = entry.timestamp
                         }
+                        val timeString = formatTimeFromMillis(entry.timestamp)
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -71,6 +144,7 @@ class AddEditWeightViewModel @Inject constructor(
                                     set(Calendar.MILLISECOND, 0)
                                 }.timeInMillis,
                                 selectedTimeMillis = entry.timestamp,
+                                timeString = timeString,
                                 isSaveEnabled = useCases.validateWeightEntry.parseWeight(entry.weightKg.toString()) != null
                             )
                         }
@@ -87,32 +161,82 @@ class AddEditWeightViewModel @Inject constructor(
     }
 
     fun updateWeight(weight: String) {
-        val isValid = useCases.validateWeightEntry.parseWeight(weight) != null
+        // Normalize comma to period for decimal separator
+        val normalizedWeight = weight.replace(',', '.')
+        val isValid = useCases.validateWeightEntry.parseWeight(normalizedWeight) != null
         _uiState.update { 
             it.copy(
-                weight = weight,
+                weight = normalizedWeight,
                 isSaveEnabled = isValid
             )
         }
     }
 
     fun updateDate(dateMillis: Long) {
-        _uiState.update { it.copy(selectedDateMillis = dateMillis) }
+        _uiState.update { 
+            it.copy(
+                selectedDateMillis = dateMillis,
+                showDatePicker = false
+            ) 
+        }
     }
 
-    fun updateTime(timeMillis: Long) {
-        _uiState.update { it.copy(selectedTimeMillis = timeMillis) }
+    fun updateTimeString(timeString: String) {
+        val validationError = validateTimeString(timeString)
+        val currentState = _uiState.value
+        
+        // Try to parse time if valid
+        val timeMillis = if (validationError == null) {
+            parseTimeString(timeString, currentState.selectedDateMillis)
+        } else {
+            null
+        }
+        
+        _uiState.update { 
+            it.copy(
+                timeString = timeString,
+                timeValidationError = validationError,
+                selectedTimeMillis = timeMillis ?: currentState.selectedTimeMillis
+            ) 
+        }
+    }
+    
+    fun showDatePicker() {
+        _uiState.update { it.copy(showDatePicker = true) }
+    }
+    
+    fun hideDatePicker() {
+        _uiState.update { it.copy(showDatePicker = false) }
     }
 
     fun saveEntry() {
         viewModelScope.launch {
             val currentState = _uiState.value
             
+            // Validate time string first
+            val timeValidationError = validateTimeString(currentState.timeString)
+            if (timeValidationError != null) {
+                _uiState.update { 
+                    it.copy(
+                        timeValidationError = timeValidationError,
+                        errorMessage = timeValidationError
+                    ) 
+                }
+                return@launch
+            }
+            
+            // Parse time string to milliseconds
+            val timeMillis = parseTimeString(currentState.timeString, currentState.selectedDateMillis)
+                ?: run {
+                    _uiState.update { it.copy(errorMessage = "Invalid time format") }
+                    return@launch
+                }
+            
             // Validate using use case
             val validationResult = useCases.validateWeightEntry(
                 weight = currentState.weight,
                 dateMillis = currentState.selectedDateMillis,
-                timeMillis = currentState.selectedTimeMillis
+                timeMillis = timeMillis
             )
             
             if (validationResult is ValidationResult.Invalid) {
@@ -129,7 +253,7 @@ class AddEditWeightViewModel @Inject constructor(
 
             val timestamp = useCases.validateWeightEntry.combineDateTime(
                 currentState.selectedDateMillis,
-                currentState.selectedTimeMillis
+                timeMillis
             )
 
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
