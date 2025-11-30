@@ -66,15 +66,19 @@ fun WeightChart(
     val density = LocalDensity.current
     
     // Convert entries to chart data
-    val chartEntries = sortedEntries.mapIndexed { index, entry ->
-        val weight = when (weightUnit) {
-            WeightUnit.LBS -> entry.weightKg * 2.20462f
-            WeightUnit.KG -> entry.weightKg
+    val chartEntries = remember(sortedEntries, weightUnit) {
+        sortedEntries.mapIndexed { index, entry ->
+            val weight = when (weightUnit) {
+                WeightUnit.LBS -> entry.weightKg * 2.20462f
+                WeightUnit.KG -> entry.weightKg
+            }
+            entryOf(index.toFloat(), weight)
         }
-        entryOf(index.toFloat(), weight)
     }
 
-    val chartModel = entryModelOf(chartEntries)
+    val chartModel = remember(chartEntries) {
+        entryModelOf(chartEntries)
+    }
 
     // Create average line entries
     val averageWeight = statistics?.averageWeight ?: 0f
@@ -82,8 +86,10 @@ fun WeightChart(
         WeightUnit.LBS -> averageWeight * 2.20462f
         WeightUnit.KG -> averageWeight
     }
-    val averageLineEntries = sortedEntries.indices.map { index ->
-        entryOf(index.toFloat(), averageWeightDisplay)
+    val averageLineEntries = remember(sortedEntries.size, averageWeightDisplay) {
+        sortedEntries.indices.map { index ->
+            entryOf(index.toFloat(), averageWeightDisplay)
+        }
     }
 
     // Weight formatter for Y-axis
@@ -268,4 +274,3 @@ fun WeightChart(
         }
     }
 }
-

@@ -4,19 +4,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,35 +34,31 @@ import com.n0wa.gesundme.presentation.util.DateFormatter
 import com.n0wa.gesundme.presentation.util.WeightFormatter
 import com.n0wa.gesundme.presentation.viewmodel.MainViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     onAddWeightClick: () -> Unit,
-    onStatisticsClick: () -> Unit,
+    onViewAllEntriesClick: () -> Unit,
     viewModel: MainViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    Scaffold { paddingValues ->
-        MainScreenContent(
-            uiState = uiState,
-            onAddWeightClick = onAddWeightClick,
-            onStatisticsClick = onStatisticsClick,
-            modifier = Modifier.padding(paddingValues)
-        )
-    }
+    MainScreenContent(
+        uiState = uiState,
+        onAddWeightClick = onAddWeightClick,
+        onViewAllEntriesClick = onViewAllEntriesClick
+    )
 }
 
 @Composable
 private fun MainScreenContent(
     uiState: MainUiState,
     onAddWeightClick: () -> Unit,
-    onStatisticsClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onViewAllEntriesClick: () -> Unit
 ) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars)
             .padding(16.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -78,17 +77,20 @@ private fun MainScreenContent(
                 userSettings = uiState.userSettings
             )
 
-            // Mini Chart Placeholder (last 7 days)
-            MiniChartCard(
-                entries = uiState.recentEntries,
-                userSettings = uiState.userSettings
+            // Recent Entries List (latest 5)
+            RecentEntriesCard(
+                entries = uiState.recentEntries.take(5),
+                userSettings = uiState.userSettings,
+                onViewAllClick = onViewAllEntriesClick
             )
 
-            // Action Buttons
-            ActionButtons(
-                onAddWeightClick = onAddWeightClick,
-                onStatisticsClick = onStatisticsClick
-            )
+            // Action Button
+            Button(
+                onClick = onAddWeightClick,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Add Weight")
+            }
 
             // Error Message
             uiState.errorMessage?.let { error ->
@@ -149,33 +151,90 @@ private fun LastWeightCard(
 }
 
 @Composable
-private fun MiniChartCard(
+private fun RecentEntriesCard(
     entries: List<com.n0wa.gesundme.domain.model.WeightEntry>,
-    userSettings: com.n0wa.gesundme.domain.model.UserSettings?
+    userSettings: com.n0wa.gesundme.domain.model.UserSettings?,
+    onViewAllClick: () -> Unit
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(200.dp),
+        modifier = Modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(16.dp)
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Recent Entries",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (entries.isNotEmpty()) {
+                    TextButton(onClick = onViewAllClick) {
+                        Text("View All")
+                    }
+                }
+            }
+            
+            Spacer(modifier = Modifier.height(12.dp))
+            
             if (entries.isEmpty()) {
                 Text(
-                    text = "No data for chart",
+                    text = "No entries yet",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                // Placeholder for chart - will be replaced with actual chart component
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    entries.forEach { entry ->
+                        RecentEntryItem(
+                            entry = entry,
+                            userSettings = userSettings
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentEntryItem(
+    entry: com.n0wa.gesundme.domain.model.WeightEntry,
+    userSettings: com.n0wa.gesundme.domain.model.UserSettings?
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = WeightFormatter.formatWeight(entry.weightKg, userSettings?.weightUnit),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
-                    text = "Chart: ${entries.size} entries",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = DateFormatter.formatDateShort(entry.timestamp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = DateFormatter.formatTime(entry.timestamp),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -183,28 +242,5 @@ private fun MiniChartCard(
     }
 }
 
-@Composable
-private fun ActionButtons(
-    onAddWeightClick: () -> Unit,
-    onStatisticsClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        androidx.compose.material3.Button(
-            onClick = onAddWeightClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Add Weight")
-        }
-        TextButton(
-            onClick = onStatisticsClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Statistics")
-        }
-    }
-}
 
 

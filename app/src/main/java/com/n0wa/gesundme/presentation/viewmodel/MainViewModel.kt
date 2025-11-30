@@ -41,14 +41,9 @@ class MainViewModel @Inject constructor(
                     }
             }
 
-            // Load recent entries (last 7 days) for mini-chart
+            // Load all entries for recent entries list
             launch {
-                val calendar = Calendar.getInstance()
-                val endTime = calendar.timeInMillis
-                calendar.add(Calendar.DAY_OF_YEAR, -7)
-                val startTime = calendar.timeInMillis
-
-                useCases.getWeightsForPeriod(startTime, endTime)
+                useCases.getWeightsForPeriod(0L, Long.MAX_VALUE)
                     .catch { e ->
                         _uiState.update { 
                             it.copy(

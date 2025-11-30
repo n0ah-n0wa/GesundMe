@@ -27,8 +27,11 @@ class CalculateStatisticsUseCase {
         val averageWeight = weights.average().toFloat()
 
         // Calculate BMI: weight (kg) / (height (m))^2
+        // Use the latest weight entry (most recent timestamp) instead of average
+        val sortedEntries = entries.sortedBy { it.timestamp }
+        val latestWeight = sortedEntries.last().weightKg
         val heightMeters = settings.heightCm / 100f
-        val bmi = if (heightMeters > 0) averageWeight / (heightMeters * heightMeters) else 0f
+        val bmi = if (heightMeters > 0) latestWeight / (heightMeters * heightMeters) else 0f
 
         // Calculate weight change vs previous period (null if no previous period data)
         val weightChange = if (previousPeriodEntries?.isNotEmpty() == true) {

@@ -139,6 +139,10 @@ class StatisticsViewModel @Inject constructor(
                 calendar.set(Calendar.SECOND, 0)
                 calendar.set(Calendar.MILLISECOND, 0)
             }
+            TimePeriod.MAX -> {
+                // For MAX period, get all entries from the beginning (timestamp 0)
+                return Pair(0L, endTime)
+            }
         }
         
         val startTime = calendar.timeInMillis
@@ -206,6 +210,11 @@ class StatisticsViewModel @Inject constructor(
                 val startTime = calendar.timeInMillis
                 calendar.add(Calendar.YEAR, 1)
                 return Pair(startTime, calendar.timeInMillis)
+            }
+            TimePeriod.MAX -> {
+                // For MAX period, there's no previous period (it's all time)
+                // Return an empty range so no previous entries are loaded
+                return Pair(0L, 0L)
             }
         }
     }

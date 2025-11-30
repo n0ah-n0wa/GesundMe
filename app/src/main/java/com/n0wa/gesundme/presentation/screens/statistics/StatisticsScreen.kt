@@ -6,21 +6,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,49 +36,27 @@ import com.n0wa.gesundme.presentation.util.DateFormatter
 import com.n0wa.gesundme.presentation.util.WeightFormatter
 import com.n0wa.gesundme.presentation.viewmodel.StatisticsViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StatisticsScreen(
-    onBackClick: () -> Unit,
-    onSettingsClick: () -> Unit,
     viewModel: StatisticsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    Scaffold(
-        topBar = {
-            androidx.compose.material3.TopAppBar(
-                title = { Text("Statistics") },
-                navigationIcon = {
-                    TextButton(onClick = onBackClick) {
-                        Text("Back")
-                    }
-                },
-                actions = {
-                    TextButton(onClick = onSettingsClick) {
-                        Text("Settings")
-                    }
-                }
-            )
-        }
-    ) { paddingValues ->
-        StatisticsScreenContent(
-            uiState = uiState,
-            onPeriodSelected = viewModel::selectPeriod,
-            modifier = Modifier.padding(paddingValues)
-        )
-    }
+    StatisticsScreenContent(
+        uiState = uiState,
+        onPeriodSelected = viewModel::selectPeriod
+    )
 }
 
 @Composable
 private fun StatisticsScreenContent(
     uiState: StatisticsUiState,
-    onPeriodSelected: (TimePeriod) -> Unit,
-    modifier: Modifier = Modifier
+    onPeriodSelected: (TimePeriod) -> Unit
 ) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars)
             .padding(16.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -120,6 +98,9 @@ private fun StatisticsScreenContent(
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
+            
+            // Bottom spacer to ensure content is scrollable above navigation bar
+            Spacer(modifier = Modifier.height(80.dp))
         }
     }
 }
@@ -289,5 +270,6 @@ private val TimePeriod.displayName: String
         TimePeriod.MONTH -> "Month"
         TimePeriod.SIX_MONTHS -> "6 Months"
         TimePeriod.YEAR -> "Year"
+        TimePeriod.MAX -> "Max"
     }
 

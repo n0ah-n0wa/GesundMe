@@ -15,6 +15,7 @@ data class AddEditWeightUiState(
     val entryId: Long? = null,
     val userSettings: UserSettings? = null,
     val errorMessage: String? = null,
-    val isSaveEnabled: Boolean = false
+    val isSaveEnabled: Boolean = false,
+    val successMessage: String? = null
 )
 

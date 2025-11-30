@@ -7,7 +7,6 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-blue.svg)](https://kotlinlang.org/)
 [![Android](https://img.shields.io/badge/Android-9%2B-green.svg)](https://www.android.com/)
 [![Compose](https://img.shields.io/badge/Compose-2024.09.00-orange.svg)](https://developer.android.com/jetpack/compose)
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 </div>
 
@@ -36,8 +35,11 @@ The application follows **Clean Architecture** principles, ensuring maintainabil
 - **📝 Weight Entry Management**
 
   - Add weight entries for current or past dates
-  - Edit existing weight entries
-  - Delete weight entries
+  - View complete list of all weight entries
+  - Edit existing weight entries (weight, date, and time)
+  - Delete weight entries with confirmation dialog
+  - Access to entries list from main screen
+  - Recent entries preview (latest 5) on main screen
   - Unlimited entries per day
   - Automatic validation (weight > 0, no future dates)
   - **Date Selection**: Calendar picker with year/month/day selection for past dates
@@ -52,6 +54,7 @@ The application follows **Clean Architecture** principles, ensuring maintainabil
     - Month (default)
     - 6 Months
     - Year
+    - Max (entire period from first entry to present)
   - Comprehensive metrics:
     - Minimum weight
     - Maximum weight
@@ -75,6 +78,14 @@ The application follows **Clean Architecture** principles, ensuring maintainabil
   - Weight unit preference (KG/LBS)
   - Height configuration (for BMI calculation)
   - Persistent settings via DataStore
+  - Success message feedback on save
+
+- **🧭 Navigation**
+  - Bottom navigation bar for easy access to main screens
+  - Home screen (house icon)
+  - Statistics screen (chart icon)
+  - Settings screen (gear icon)
+  - Seamless navigation between screens
 
 ### Technical Features
 
@@ -271,7 +282,7 @@ GesundMe follows **Clean Architecture** principles, organizing code into three d
 
 <!-- ![Main Screen](screenshots/main_screen.png) -->
 
-_Placeholder for main screen showing last weight entry and mini chart_
+_Displays last recorded weight, recent entries list (latest 5), and quick access to add new entries or view all entries._
 
 ### Add/Edit Weight Screen
 
@@ -283,7 +294,7 @@ _Add/edit weight entry screen with date picker, time input, and weight entry fie
 
 <!-- ![Statistics Screen](screenshots/statistics_screen.png) -->
 
-_Placeholder for statistics screen with charts and metrics_
+_Comprehensive statistics with period selection (Day, Week, Month, 6 Months, Year, Max), interactive charts, and detailed metrics including min/max, average, BMI, and weight changes._
 
 ### Chart View
 
@@ -310,6 +321,11 @@ _Interactive weight trend chart with touch/drag support. Tap or drag to view spe
 - [x] Comma/period decimal separator support in weight input
 - [x] Enhanced chart interactivity with touch/drag tooltips
 - [x] Chart date format updated to dd.mm format
+- [x] Weight entries list view with edit/delete functionality
+- [x] Bottom navigation bar for main screens
+- [x] Recent entries preview on main screen
+- [x] "Max" period option for statistics (entire period)
+- [x] System UI insets handling (status bar, navigation bar)
 
 ### 📋 Planned Features
 
@@ -445,10 +461,6 @@ Contributions are welcome! Please follow these guidelines:
 - Update documentation as needed
 
 ---
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ---
 

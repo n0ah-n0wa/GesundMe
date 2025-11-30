@@ -77,6 +77,28 @@ class CalculateStatisticsUseCaseTest {
     }
 
     @Test
+    fun `invoke calculates BMI using latest weight entry not average`() {
+        // Given
+        val entries = listOf(
+            WeightEntry(1L, 1000L, 70.0f),  // First entry
+            WeightEntry(2L, 2000L, 75.0f),  // Middle entry
+            WeightEntry(3L, 3000L, 80.0f)  // Latest entry (should be used for BMI)
+        )
+        val settings = UserSettings(WeightUnit.KG, 170) // 1.7m
+
+        // When
+        val result = useCase(entries, settings)
+
+        // Then
+        // Average would be (70 + 75 + 80) / 3 = 75.0f
+        // But BMI should use latest entry: 80.0f
+        val expectedBmi = 80.0f / (1.7f * 1.7f) // latest weight / height^2
+        assertEquals(expectedBmi, result.bmi, 0.01f)
+        // Verify average is different from latest
+        assertEquals(75.0f, result.averageWeight, 0.01f)
+    }
+
+    @Test
     fun `invoke calculates correct BMI`() {
         // Given
         val entries = listOf(

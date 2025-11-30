@@ -267,11 +267,16 @@ class AddEditWeightViewModel @Inject constructor(
 
                 if (currentState.isEditMode && currentState.entryId != null) {
                     useCases.updateWeightEntry(entry)
+                    _uiState.update { 
+                        it.copy(
+                            isLoading = false,
+                            successMessage = "Changes successfully saved"
+                        )
+                    }
                 } else {
                     useCases.addWeightEntry(entry)
+                    _uiState.update { it.copy(isLoading = false) }
                 }
-                
-                _uiState.update { it.copy(isLoading = false) }
             } catch (e: Exception) {
                 _uiState.update { 
                     it.copy(

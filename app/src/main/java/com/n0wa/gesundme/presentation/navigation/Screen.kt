@@ -8,4 +8,5 @@ sealed class Screen(val route: String) {
     }
     object Statistics : Screen("statistics")
     object Settings : Screen("settings")
+    object WeightEntriesList : Screen("weight_entries_list")
 }

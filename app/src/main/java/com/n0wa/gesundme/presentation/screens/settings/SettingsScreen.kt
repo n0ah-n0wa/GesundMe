@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -17,13 +20,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,10 +38,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.n0wa.gesundme.domain.model.WeightUnit
 import com.n0wa.gesundme.presentation.viewmodel.SettingsViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    onBackClick: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -50,32 +48,18 @@ fun SettingsScreen(
     LaunchedEffect(uiState.successMessage) {
         if (uiState.successMessage != null) {
             delay(1500) // Show success message for 1.5 seconds
-            onBackClick()
+            // Navigation will be handled by bottom nav, so we don't need to navigate back
         }
     }
 
-    Scaffold(
-        topBar = {
-            androidx.compose.material3.TopAppBar(
-                title = { Text("Settings") },
-                navigationIcon = {
-                    TextButton(onClick = onBackClick) {
-                        Text("Back")
-                    }
-                }
-            )
+    SettingsScreenContent(
+        uiState = uiState,
+        onWeightUnitChange = viewModel::updateWeightUnit,
+        onHeightInputChange = viewModel::updateHeightInput,
+        onSaveClick = {
+            viewModel.saveSettings()
         }
-    ) { paddingValues ->
-        SettingsScreenContent(
-            uiState = uiState,
-            onWeightUnitChange = viewModel::updateWeightUnit,
-            onHeightInputChange = viewModel::updateHeightInput,
-            onSaveClick = {
-                viewModel.saveSettings()
-            },
-            modifier = androidx.compose.ui.Modifier.padding(paddingValues)
-        )
-    }
+    )
 }
 
 @Composable
@@ -83,12 +67,12 @@ private fun SettingsScreenContent(
     uiState: SettingsUiState,
     onWeightUnitChange: (WeightUnit) -> Unit,
     onHeightInputChange: (String) -> Unit,
-    onSaveClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onSaveClick: () -> Unit
 ) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.statusBars)
             .padding(16.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)

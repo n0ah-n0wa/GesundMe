@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,8 +25,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,6 +53,15 @@ fun AddEditWeightScreen(
         viewModel.loadEntryForEdit(entryId)
     }
 
+    // Navigate back after showing success message in edit mode
+    LaunchedEffect(uiState.successMessage) {
+        if (uiState.successMessage != null && uiState.isEditMode) {
+            delay(1500) // Show success message for 1.5 seconds
+            // Set refresh flag before navigating back
+            onBackClick()
+        }
+    }
+
     Scaffold(
         topBar = {
             androidx.compose.material3.TopAppBar(
@@ -69,9 +81,14 @@ fun AddEditWeightScreen(
             onTimeStringChange = viewModel::updateTimeString,
             onShowDatePicker = viewModel::showDatePicker,
             onSaveClick = {
-                viewModel.saveEntry()
-                onBackClick()
+                if (uiState.isEditMode) {
+                    viewModel.saveEntry()
+                } else {
+                    viewModel.saveEntry()
+                    onBackClick()
+                }
             },
+            onCancelClick = onBackClick,
             modifier = Modifier.padding(paddingValues)
         )
         
@@ -94,6 +111,7 @@ private fun AddEditWeightScreenContent(
     onTimeStringChange: (String) -> Unit,
     onShowDatePicker: () -> Unit,
     onSaveClick: () -> Unit,
+    onCancelClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -131,20 +149,57 @@ private fun AddEditWeightScreenContent(
                 validationError = uiState.timeValidationError
             )
 
-            // Save Button
-            Button(
-                onClick = onSaveClick,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = uiState.isSaveEnabled && !uiState.isLoading
-            ) {
-                if (uiState.isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.height(16.dp),
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text("Save")
+            // Buttons Row
+            if (uiState.isEditMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TextButton(
+                        onClick = onCancelClick,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = onSaveClick,
+                        modifier = Modifier.weight(1f),
+                        enabled = uiState.isSaveEnabled && !uiState.isLoading
+                    ) {
+                        if (uiState.isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.height(16.dp),
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                        } else {
+                            Text("Save changes")
+                        }
+                    }
                 }
+            } else {
+                Button(
+                    onClick = onSaveClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = uiState.isSaveEnabled && !uiState.isLoading
+                ) {
+                    if (uiState.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.height(16.dp),
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                    } else {
+                        Text("Save")
+                    }
+                }
+            }
+
+            // Success Message
+            uiState.successMessage?.let { success ->
+                Text(
+                    text = success,
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
 
             // Error Message
