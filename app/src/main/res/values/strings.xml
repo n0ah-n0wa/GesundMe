@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">GesundMe</string>
+    <string name="notification_title">Weight Reminder</string>
+    <string name="notification_text">Don\'t forget to enter your weight measurement today!</string>
 </resources>

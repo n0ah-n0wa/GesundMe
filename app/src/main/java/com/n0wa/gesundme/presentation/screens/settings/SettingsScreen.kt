@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,16 +25,23 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.n0wa.gesundme.domain.model.WeightUnit
@@ -56,6 +65,8 @@ fun SettingsScreen(
         uiState = uiState,
         onWeightUnitChange = viewModel::updateWeightUnit,
         onHeightInputChange = viewModel::updateHeightInput,
+        onReminderEnabledChange = viewModel::updateReminderEnabled,
+        onReminderTimeChange = viewModel::updateReminderTime,
         onSaveClick = {
             viewModel.saveSettings()
         }
@@ -67,6 +78,8 @@ private fun SettingsScreenContent(
     uiState: SettingsUiState,
     onWeightUnitChange: (WeightUnit) -> Unit,
     onHeightInputChange: (String) -> Unit,
+    onReminderEnabledChange: (Boolean) -> Unit,
+    onReminderTimeChange: (Int, Int) -> Unit,
     onSaveClick: () -> Unit
 ) {
     Column(
@@ -95,6 +108,15 @@ private fun SettingsScreenContent(
             HeightInputCard(
                 heightInput = uiState.heightInput,
                 onHeightInputChange = onHeightInputChange
+            )
+
+            // Reminder Settings
+            ReminderCard(
+                reminderEnabled = uiState.reminderEnabled,
+                reminderHour = uiState.reminderHour,
+                reminderMinute = uiState.reminderMinute,
+                onReminderEnabledChange = onReminderEnabledChange,
+                onReminderTimeChange = onReminderTimeChange
             )
 
             // Save Button
@@ -217,5 +239,238 @@ private fun HeightInputCard(
             )
         }
     }
+}
+
+@Composable
+private fun ReminderCard(
+    reminderEnabled: Boolean,
+    reminderHour: Int,
+    reminderMinute: Int,
+    onReminderEnabledChange: (Boolean) -> Unit,
+    onReminderTimeChange: (Int, Int) -> Unit
+) {
+    var showTimePicker by remember { mutableStateOf(false) }
+    
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Daily Reminders",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Get notified to enter your weight",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = reminderEnabled,
+                    onCheckedChange = onReminderEnabledChange
+                )
+            }
+            
+            if (reminderEnabled) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Reminder Time",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(
+                    onClick = { showTimePicker = true }
+                ) {
+                    Text(
+                        text = String.format(
+                            java.util.Locale.getDefault(),
+                            "%02d:%02d",
+                            reminderHour,
+                            reminderMinute
+                        ),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
+            }
+        }
+    }
+    
+    if (showTimePicker) {
+        TimePickerDialog(
+            initialHour = reminderHour,
+            initialMinute = reminderMinute,
+            onTimeSelected = { hour, minute ->
+                onReminderTimeChange(hour, minute)
+                showTimePicker = false
+            },
+            onDismiss = { showTimePicker = false }
+        )
+    }
+}
+
+@Composable
+private fun TimePickerDialog(
+    initialHour: Int,
+    initialMinute: Int,
+    onTimeSelected: (Int, Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var hourText by remember { mutableStateOf(TextFieldValue(initialHour.toString(), TextRange(initialHour.toString().length))) }
+    var minuteText by remember { mutableStateOf(TextFieldValue(initialMinute.toString(), TextRange(initialMinute.toString().length))) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Select Time") },
+        text = {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Hour picker
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Hour", style = MaterialTheme.typography.labelMedium)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = hourText,
+                            onValueChange = { newValue ->
+                                // Only allow digits
+                                val digitsOnly = newValue.text.filter { it.isDigit() }
+                                // Limit to 2 digits
+                                val limitedDigits = if (digitsOnly.length > 2) {
+                                    digitsOnly.substring(0, 2)
+                                } else {
+                                    digitsOnly
+                                }
+                                
+                                // Calculate cursor position - always at the end
+                                val newCursorPosition = limitedDigits.length
+                                
+                                hourText = TextFieldValue(
+                                    text = limitedDigits,
+                                    selection = TextRange(newCursorPosition)
+                                )
+                                
+                                // Clear error when user starts typing
+                                if (errorMessage != null) {
+                                    errorMessage = null
+                                }
+                            },
+                            modifier = Modifier.width(80.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            isError = errorMessage != null,
+                            placeholder = { Text("00") }
+                        )
+                    }
+                    
+                    Text(":", style = MaterialTheme.typography.headlineMedium)
+                    
+                    // Minute picker
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Minute", style = MaterialTheme.typography.labelMedium)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = minuteText,
+                            onValueChange = { newValue ->
+                                // Only allow digits
+                                val digitsOnly = newValue.text.filter { it.isDigit() }
+                                // Limit to 2 digits
+                                val limitedDigits = if (digitsOnly.length > 2) {
+                                    digitsOnly.substring(0, 2)
+                                } else {
+                                    digitsOnly
+                                }
+                                
+                                // Calculate cursor position - always at the end
+                                val newCursorPosition = limitedDigits.length
+                                
+                                minuteText = TextFieldValue(
+                                    text = limitedDigits,
+                                    selection = TextRange(newCursorPosition)
+                                )
+                                
+                                // Clear error when user starts typing
+                                if (errorMessage != null) {
+                                    errorMessage = null
+                                }
+                            },
+                            modifier = Modifier.width(80.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            isError = errorMessage != null,
+                            placeholder = { Text("00") }
+                        )
+                    }
+                }
+                
+                // Error message
+                if (errorMessage != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = errorMessage!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val hourStr = hourText.text
+                    val minuteStr = minuteText.text
+                    
+                    // Validation
+                    when {
+                        hourStr.isEmpty() || minuteStr.isEmpty() -> {
+                            errorMessage = "Please enter a time value in the range from 00:00 to 23:59"
+                        }
+                        else -> {
+                            val hour = hourStr.toIntOrNull()
+                            val minute = minuteStr.toIntOrNull()
+                            
+                            when {
+                                hour == null || minute == null -> {
+                                    errorMessage = "Please enter a valid time value in the range from 00:00 to 23:59"
+                                }
+                                hour < 0 || hour > 23 -> {
+                                    errorMessage = "Hours must be between 00 and 23"
+                                }
+                                minute < 0 || minute > 59 -> {
+                                    errorMessage = "Minutes must be between 00 and 59"
+                                }
+                                else -> {
+                                    // Valid input - proceed
+                                    onTimeSelected(hour, minute)
+                                }
+                            }
+                        }
+                    }
+                }
+            ) {
+                Text("OK")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 

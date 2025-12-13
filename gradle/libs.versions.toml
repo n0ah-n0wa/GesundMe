@@ -20,6 +20,7 @@ composeCharts = "1.13.0"
 mockito = "5.10.0"
 mockitoKotlin = "5.2.1"
 turbine = "1.1.0"
+workManager = "2.9.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -67,6 +68,9 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 vico-compose = { group = "com.patrykandpatrick.vico", name = "compose", version.ref = "composeCharts" }
 vico-compose-m3 = { group = "com.patrykandpatrick.vico", name = "compose-m3", version.ref = "composeCharts" }
 vico-core = { group = "com.patrykandpatrick.vico", name = "core", version.ref = "composeCharts" }
+
+# WorkManager
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workManager" }
 
 # Testing
 mockito-core = { group = "org.mockito", name = "mockito-core", version.ref = "mockito" }

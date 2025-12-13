@@ -90,6 +90,9 @@ dependencies {
     // DataStore
     implementation(libs.datastore.preferences)
     
+    // WorkManager
+    implementation(libs.androidx.work.runtime.ktx)
+    
     // Coroutines
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)

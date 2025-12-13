@@ -1,11 +1,13 @@
 package com.n0wa.gesundme.presentation.viewmodel
 
+import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.n0wa.gesundme.di.UseCases
 import com.n0wa.gesundme.domain.model.UserSettings
 import com.n0wa.gesundme.domain.model.WeightUnit
 import com.n0wa.gesundme.presentation.screens.settings.SettingsUiState
+import com.n0wa.gesundme.presentation.util.ReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +19,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val useCases: UseCases
+    private val useCases: UseCases,
+    private val application: Application
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -47,6 +50,9 @@ class SettingsViewModel @Inject constructor(
                             weightUnit = settings.weightUnit,
                             heightCm = settings.heightCm,
                             heightInput = settings.heightCm.toString(),
+                            reminderEnabled = settings.reminderEnabled,
+                            reminderHour = settings.reminderHour,
+                            reminderMinute = settings.reminderMinute,
                             errorMessage = null
                         )
                     }
@@ -97,10 +103,24 @@ class SettingsViewModel @Inject constructor(
             try {
                 val settings = UserSettings(
                     weightUnit = currentState.weightUnit,
-                    heightCm = heightValue
+                    heightCm = heightValue,
+                    reminderEnabled = currentState.reminderEnabled,
+                    reminderHour = currentState.reminderHour,
+                    reminderMinute = currentState.reminderMinute
                 )
                 
                 useCases.updateUserSettings(settings)
+                
+                // Schedule or cancel reminder based on settings
+                if (settings.reminderEnabled) {
+                    ReminderScheduler.scheduleDailyReminder(
+                        application,
+                        settings.reminderHour,
+                        settings.reminderMinute
+                    )
+                } else {
+                    ReminderScheduler.cancelReminder(application)
+                }
                 
                 _uiState.update { 
                     it.copy(
@@ -117,6 +137,25 @@ class SettingsViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    fun updateReminderEnabled(enabled: Boolean) {
+        _uiState.update { 
+            it.copy(
+                reminderEnabled = enabled,
+                successMessage = null
+            )
+        }
+    }
+
+    fun updateReminderTime(hour: Int, minute: Int) {
+        _uiState.update { 
+            it.copy(
+                reminderHour = hour,
+                reminderMinute = minute,
+                successMessage = null
+            )
         }
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -18,9 +19,15 @@ class UserPreferencesDataStore(private val context: Context) {
     companion object {
         private val WEIGHT_UNIT_KEY = stringPreferencesKey("weight_unit")
         private val HEIGHT_CM_KEY = intPreferencesKey("height_cm")
+        private val REMINDER_ENABLED_KEY = booleanPreferencesKey("reminder_enabled")
+        private val REMINDER_HOUR_KEY = intPreferencesKey("reminder_hour")
+        private val REMINDER_MINUTE_KEY = intPreferencesKey("reminder_minute")
         
         private const val DEFAULT_WEIGHT_UNIT = "KG"
         private const val DEFAULT_HEIGHT_CM = 170
+        private const val DEFAULT_REMINDER_ENABLED = false
+        private const val DEFAULT_REMINDER_HOUR = 9
+        private const val DEFAULT_REMINDER_MINUTE = 0
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { preferences ->
@@ -32,10 +39,16 @@ class UserPreferencesDataStore(private val context: Context) {
         }
         
         val heightCm = preferences[HEIGHT_CM_KEY] ?: DEFAULT_HEIGHT_CM
+        val reminderEnabled = preferences[REMINDER_ENABLED_KEY] ?: DEFAULT_REMINDER_ENABLED
+        val reminderHour = preferences[REMINDER_HOUR_KEY] ?: DEFAULT_REMINDER_HOUR
+        val reminderMinute = preferences[REMINDER_MINUTE_KEY] ?: DEFAULT_REMINDER_MINUTE
         
         UserSettings(
             weightUnit = weightUnit,
-            heightCm = heightCm
+            heightCm = heightCm,
+            reminderEnabled = reminderEnabled,
+            reminderHour = reminderHour,
+            reminderMinute = reminderMinute
         )
     }
 
@@ -43,6 +56,9 @@ class UserPreferencesDataStore(private val context: Context) {
         context.dataStore.edit { preferences ->
             preferences[WEIGHT_UNIT_KEY] = settings.weightUnit.name
             preferences[HEIGHT_CM_KEY] = settings.heightCm
+            preferences[REMINDER_ENABLED_KEY] = settings.reminderEnabled
+            preferences[REMINDER_HOUR_KEY] = settings.reminderHour
+            preferences[REMINDER_MINUTE_KEY] = settings.reminderMinute
         }
     }
 }

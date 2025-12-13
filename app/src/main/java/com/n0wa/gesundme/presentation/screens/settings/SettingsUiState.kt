@@ -7,8 +7,10 @@ data class SettingsUiState(
     val weightUnit: WeightUnit = WeightUnit.KG,
     val heightCm: Int = 170,
     val heightInput: String = "170",
+    val reminderEnabled: Boolean = false,
+    val reminderHour: Int = 9,
+    val reminderMinute: Int = 0,
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val isSaveEnabled: Boolean = true
 )
-
