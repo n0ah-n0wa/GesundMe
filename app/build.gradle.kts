@@ -93,6 +93,9 @@ dependencies {
     // WorkManager
     implementation(libs.androidx.work.runtime.ktx)
     
+    // Biometric
+    implementation(libs.androidx.biometric)
+    
     // Coroutines
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)

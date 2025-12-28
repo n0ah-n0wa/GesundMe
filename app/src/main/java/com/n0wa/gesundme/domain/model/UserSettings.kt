@@ -5,6 +5,7 @@ data class UserSettings(
     val heightCm: Int,
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 9,
-    val reminderMinute: Int = 0
+    val reminderMinute: Int = 0,
+    val privacyEnabled: Boolean = false
 )
 

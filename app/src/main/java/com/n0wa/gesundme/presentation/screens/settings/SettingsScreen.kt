@@ -28,6 +28,10 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,13 +42,18 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.n0wa.gesundme.domain.model.WeightUnit
+import com.n0wa.gesundme.presentation.util.BiometricAuthHelper
+import com.n0wa.gesundme.presentation.util.PermissionHelper
 import com.n0wa.gesundme.presentation.viewmodel.SettingsViewModel
 
 @Composable
@@ -52,6 +61,33 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val activity = remember(context) {
+        when (val ctx = context) {
+            is FragmentActivity -> ctx
+            else -> null
+        }
+    }
+    var pendingReminderEnabled by remember { mutableStateOf<Boolean?>(null) }
+    var pendingPrivacyEnabled by remember { mutableStateOf<Boolean?>(null) }
+    var authenticationError by remember { mutableStateOf<String?>(null) }
+
+    // Permission launcher
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            // Permission granted, update reminder state if there was a pending change
+            pendingReminderEnabled?.let { enabled ->
+                viewModel.updateReminderEnabled(enabled)
+                pendingReminderEnabled = null
+            }
+        } else {
+            // Permission denied
+            pendingReminderEnabled = null
+            // Error will be shown when user tries to save
+        }
+    }
 
     // Navigate back after showing success message
     LaunchedEffect(uiState.successMessage) {
@@ -63,10 +99,99 @@ fun SettingsScreen(
 
     SettingsScreenContent(
         uiState = uiState,
+        pendingPrivacyEnabled = pendingPrivacyEnabled,
+        authenticationError = authenticationError,
         onWeightUnitChange = viewModel::updateWeightUnit,
         onHeightInputChange = viewModel::updateHeightInput,
-        onReminderEnabledChange = viewModel::updateReminderEnabled,
+        onReminderEnabledChange = { enabled ->
+            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // Check if permission is already granted
+                if (PermissionHelper.hasNotificationPermission(context)) {
+                    viewModel.updateReminderEnabled(enabled)
+                } else {
+                    // Request permission
+                    pendingReminderEnabled = enabled
+                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            } else {
+                // Permission not required (Android < 13) or disabling
+                viewModel.updateReminderEnabled(enabled)
+            }
+        },
         onReminderTimeChange = viewModel::updateReminderTime,
+        onPrivacyEnabledChange = { enabled ->
+            authenticationError = null
+            if (enabled) {
+                // Check if activity is available and valid
+                if (activity == null) {
+                    viewModel.updatePrivacyEnabled(false)
+                    authenticationError = "Unable to access activity"
+                    return@SettingsScreenContent
+                }
+                
+                if (activity.isFinishing) {
+                    viewModel.updatePrivacyEnabled(false)
+                    authenticationError = "Activity is finishing"
+                    return@SettingsScreenContent
+                }
+                
+                // Check if authentication is available
+                val isAuthAvailable = try {
+                    BiometricAuthHelper.isAuthenticationAvailable(activity)
+                } catch (e: Exception) {
+                    false
+                }
+                
+                if (isAuthAvailable) {
+                    // Request authentication before enabling privacy
+                    // Set pending state so switch shows as enabled while authenticating
+                    pendingPrivacyEnabled = enabled
+                    try {
+                        BiometricAuthHelper.authenticate(
+                            activity = activity,
+                            title = "Enable Privacy Protection",
+                            subtitle = "Authenticate to enable privacy protection for the app",
+                            negativeButtonText = "Cancel",
+                            onSuccess = {
+                                // Authentication successful - enable privacy and auto-save
+                                viewModel.updatePrivacyEnabled(true)
+                                pendingPrivacyEnabled = null
+                                authenticationError = null
+                                // Auto-save settings after successful authentication
+                                viewModel.saveSettings()
+                            },
+                            onError = { error ->
+                                // Authentication failed - keep privacy disabled
+                                viewModel.updatePrivacyEnabled(false)
+                                pendingPrivacyEnabled = null
+                                authenticationError = error
+                            },
+                            onCancel = {
+                                // User cancelled - keep privacy disabled
+                                viewModel.updatePrivacyEnabled(false)
+                                pendingPrivacyEnabled = null
+                                authenticationError = null
+                            }
+                        )
+                    } catch (e: Exception) {
+                        // Exception during authentication setup
+                        viewModel.updatePrivacyEnabled(false)
+                        pendingPrivacyEnabled = null
+                        authenticationError = "Failed to start authentication: ${e.message}"
+                    }
+                } else {
+                    // Authentication not available - keep privacy disabled
+                    viewModel.updatePrivacyEnabled(false)
+                    pendingPrivacyEnabled = null
+                    authenticationError = "No authentication method available. Please set up a screen lock, PIN, pattern, password, or biometric authentication."
+                }
+            } else {
+                // Disabling privacy - no authentication needed
+                viewModel.updatePrivacyEnabled(false)
+                pendingPrivacyEnabled = null
+                authenticationError = null
+            }
+        },
         onSaveClick = {
             viewModel.saveSettings()
         }
@@ -76,10 +201,13 @@ fun SettingsScreen(
 @Composable
 private fun SettingsScreenContent(
     uiState: SettingsUiState,
+    pendingPrivacyEnabled: Boolean?,
+    authenticationError: String?,
     onWeightUnitChange: (WeightUnit) -> Unit,
     onHeightInputChange: (String) -> Unit,
     onReminderEnabledChange: (Boolean) -> Unit,
     onReminderTimeChange: (Int, Int) -> Unit,
+    onPrivacyEnabledChange: (Boolean) -> Unit,
     onSaveClick: () -> Unit
 ) {
     Column(
@@ -119,6 +247,12 @@ private fun SettingsScreenContent(
                 onReminderTimeChange = onReminderTimeChange
             )
 
+            // Privacy Settings
+            PrivacyCard(
+                privacyEnabled = pendingPrivacyEnabled ?: uiState.privacyEnabled,
+                onPrivacyEnabledChange = onPrivacyEnabledChange
+            )
+
             // Save Button
             Button(
                 onClick = onSaveClick,
@@ -150,6 +284,15 @@ private fun SettingsScreenContent(
                     text = error,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            
+            // Authentication Error Message
+            authenticationError?.let { error ->
+                Text(
+                    text = error,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }
@@ -237,6 +380,46 @@ private fun HeightInputCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+@Composable
+private fun PrivacyCard(
+    privacyEnabled: Boolean,
+    onPrivacyEnabledChange: (Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Privacy Protection",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Require authentication to access the app",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = privacyEnabled,
+                    onCheckedChange = onPrivacyEnabledChange
+                )
+            }
         }
     }
 }
