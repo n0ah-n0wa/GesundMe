@@ -160,7 +160,7 @@ private fun WeightEntryItem(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = WeightFormatter.formatWeight(entry.weightKg, userSettings?.weightUnit),
+                    text = WeightFormatter.formatWeight(entry.weightKg, userSettings),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary

@@ -6,6 +6,6 @@ data class UserSettings(
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 9,
     val reminderMinute: Int = 0,
-    val privacyEnabled: Boolean = false
+    val privacyEnabled: Boolean = false,
+    val measurementSystem: MeasurementSystem = weightUnit.toMeasurementSystem()
 )
-

@@ -3,14 +3,20 @@ package com.n0wa.gesundme.presentation.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.n0wa.gesundme.di.UseCases
+import com.n0wa.gesundme.domain.measurement.MeasurementConversions
+import com.n0wa.gesundme.domain.measurement.MeasurementInput
+import com.n0wa.gesundme.domain.model.MeasurementSystem
 import com.n0wa.gesundme.domain.model.WeightEntry
 import com.n0wa.gesundme.domain.usecase.ValidationResult
+import com.n0wa.gesundme.presentation.screens.add_edit_weight.AddEditWeightUiEvent
 import com.n0wa.gesundme.presentation.screens.add_edit_weight.AddEditWeightUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -27,6 +33,13 @@ class AddEditWeightViewModel @Inject constructor(
         )
     )
     val uiState: StateFlow<AddEditWeightUiState> = _uiState.asStateFlow()
+
+    private val _events = Channel<AddEditWeightUiEvent>(Channel.BUFFERED)
+    val events = _events.receiveAsFlow()
+
+    private var saveInProgress = false
+    private var editingCanonicalWeightKg: Float? = null
+    private var userHasEditedWeight = false
 
     init {
         loadUserSettings()
@@ -108,6 +121,7 @@ class AddEditWeightViewModel @Inject constructor(
                 }
                 .collect { settings ->
                     _uiState.update { it.copy(userSettings = settings) }
+                    refreshUneditedDisplayWeight()
                 }
         }
     }
@@ -133,10 +147,13 @@ class AddEditWeightViewModel @Inject constructor(
                             timeInMillis = entry.timestamp
                         }
                         val timeString = formatTimeFromMillis(entry.timestamp)
+                        editingCanonicalWeightKg = entry.weightKg
+                        userHasEditedWeight = false
+                        val displayWeight = formatWeightForForm(entry.weightKg, currentMeasurementSystem())
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                weight = entry.weightKg.toString(),
+                                weight = displayWeight,
                                 selectedDateMillis = calendar.apply {
                                     set(Calendar.HOUR_OF_DAY, 0)
                                     set(Calendar.MINUTE, 0)
@@ -145,7 +162,7 @@ class AddEditWeightViewModel @Inject constructor(
                                 }.timeInMillis,
                                 selectedTimeMillis = entry.timestamp,
                                 timeString = timeString,
-                                isSaveEnabled = useCases.validateWeightEntry.parseWeight(entry.weightKg.toString()) != null
+                                isSaveEnabled = useCases.validateWeightEntry.parseWeight(displayWeight) != null
                             )
                         }
                     } else {
@@ -161,8 +178,8 @@ class AddEditWeightViewModel @Inject constructor(
     }
 
     fun updateWeight(weight: String) {
-        // Normalize comma to period for decimal separator
-        val normalizedWeight = weight.replace(',', '.')
+        userHasEditedWeight = true
+        val normalizedWeight = MeasurementInput.normalizeDecimalSeparator(weight)
         val isValid = useCases.validateWeightEntry.parseWeight(normalizedWeight) != null
         _uiState.update { 
             it.copy(
@@ -210,79 +227,96 @@ class AddEditWeightViewModel @Inject constructor(
     }
 
     fun saveEntry() {
+        if (saveInProgress) {
+            return
+        }
+        saveInProgress = true
+
         viewModelScope.launch {
-            val currentState = _uiState.value
-            
-            // Validate time string first
-            val timeValidationError = validateTimeString(currentState.timeString)
-            if (timeValidationError != null) {
-                _uiState.update { 
-                    it.copy(
-                        timeValidationError = timeValidationError,
-                        errorMessage = timeValidationError
-                    ) 
-                }
-                return@launch
-            }
-            
-            // Parse time string to milliseconds
-            val timeMillis = parseTimeString(currentState.timeString, currentState.selectedDateMillis)
-                ?: run {
-                    _uiState.update { it.copy(errorMessage = "Invalid time format") }
+            var saveSucceeded = false
+            try {
+                val currentState = _uiState.value
+
+                // Validate time string first
+                val timeValidationError = validateTimeString(currentState.timeString)
+                if (timeValidationError != null) {
+                    _uiState.update {
+                        it.copy(
+                            timeValidationError = timeValidationError,
+                            errorMessage = timeValidationError
+                        )
+                    }
                     return@launch
                 }
-            
-            // Validate using use case
-            val validationResult = useCases.validateWeightEntry(
-                weight = currentState.weight,
-                dateMillis = currentState.selectedDateMillis,
-                timeMillis = timeMillis
-            )
-            
-            if (validationResult is ValidationResult.Invalid) {
-                _uiState.update { it.copy(errorMessage = validationResult.message) }
-                return@launch
-            }
 
-            // Parse weight and combine date/time using use case
-            val weightValue = useCases.validateWeightEntry.parseWeight(currentState.weight)
-                ?: run {
+                // Parse time string to milliseconds
+                val timeMillis = parseTimeString(currentState.timeString, currentState.selectedDateMillis)
+                    ?: run {
+                        _uiState.update { it.copy(errorMessage = "Invalid time format") }
+                        return@launch
+                    }
+
+                // Validate using use case
+                val validationResult = useCases.validateWeightEntry(
+                    weight = currentState.weight,
+                    dateMillis = currentState.selectedDateMillis,
+                    timeMillis = timeMillis
+                )
+
+                if (validationResult is ValidationResult.Invalid) {
+                    _uiState.update { it.copy(errorMessage = validationResult.message) }
+                    return@launch
+                }
+
+                // Parse the displayed weight, then convert to canonical kilograms exactly once
+                val displayWeight = useCases.validateWeightEntry.parseWeight(currentState.weight)
+                    ?: run {
+                        _uiState.update { it.copy(errorMessage = "Invalid weight value") }
+                        return@launch
+                    }
+
+                val canonicalWeightKg = canonicalKilogramsForSave(
+                    displayWeight = displayWeight,
+                    displayRaw = currentState.weight,
+                    isEditMode = currentState.isEditMode,
+                    system = currentMeasurementSystem()
+                ) ?: run {
                     _uiState.update { it.copy(errorMessage = "Invalid weight value") }
                     return@launch
                 }
 
-            val timestamp = useCases.validateWeightEntry.combineDateTime(
-                currentState.selectedDateMillis,
-                timeMillis
-            )
+                val timestamp = useCases.validateWeightEntry.combineDateTime(
+                    currentState.selectedDateMillis,
+                    timeMillis
+                )
 
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+                _uiState.update { it.copy(isLoading = true, errorMessage = null, successMessage = null) }
 
-            try {
                 val entry = WeightEntry(
                     id = currentState.entryId ?: 0L,
                     timestamp = timestamp,
-                    weightKg = weightValue
+                    weightKg = canonicalWeightKg
                 )
 
                 if (currentState.isEditMode && currentState.entryId != null) {
                     useCases.updateWeightEntry(entry)
-                    _uiState.update { 
-                        it.copy(
-                            isLoading = false,
-                            successMessage = "Changes successfully saved"
-                        )
-                    }
                 } else {
                     useCases.addWeightEntry(entry)
-                    _uiState.update { it.copy(isLoading = false) }
                 }
+
+                _uiState.update { it.copy(isLoading = false) }
+                saveSucceeded = true
+                _events.send(AddEditWeightUiEvent.Saved)
             } catch (e: Exception) {
-                _uiState.update { 
+                _uiState.update {
                     it.copy(
                         isLoading = false,
                         errorMessage = "Failed to save entry: ${e.message}"
                     )
+                }
+            } finally {
+                if (!saveSucceeded) {
+                    saveInProgress = false
                 }
             }
         }
@@ -290,6 +324,57 @@ class AddEditWeightViewModel @Inject constructor(
 
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    private fun currentMeasurementSystem(): MeasurementSystem {
+        return _uiState.value.userSettings?.measurementSystem ?: MeasurementSystem.METRIC
+    }
+
+    private fun formatWeightForForm(weightKg: Float, system: MeasurementSystem): String {
+        val display = MeasurementConversions.kilogramsToDisplayWeight(weightKg.toDouble(), system)
+            ?: return ""
+        return MeasurementInput.formatDecimalForLocale(
+            value = display,
+            fractionDigits = MeasurementConversions.DISPLAY_FRACTION_DIGITS
+        ).orEmpty()
+    }
+
+    private fun refreshUneditedDisplayWeight() {
+        val canonical = editingCanonicalWeightKg ?: return
+        if (userHasEditedWeight) return
+        val displayWeight = formatWeightForForm(canonical, currentMeasurementSystem())
+        _uiState.update {
+            it.copy(
+                weight = displayWeight,
+                isSaveEnabled = useCases.validateWeightEntry.parseWeight(displayWeight) != null
+            )
+        }
+    }
+
+    private fun canonicalKilogramsForSave(
+        displayWeight: Float,
+        displayRaw: String,
+        isEditMode: Boolean,
+        system: MeasurementSystem
+    ): Float? {
+        val original = editingCanonicalWeightKg
+        if (isEditMode && original != null && isUnchangedDisplayedValue(displayRaw, original, system)) {
+            return original
+        }
+        val kilograms = MeasurementConversions.displayWeightToKilograms(displayWeight.toDouble(), system)
+            ?: return null
+        return kilograms.toFloat().takeIf { it.isFinite() && it > 0f }
+    }
+
+    private fun isUnchangedDisplayedValue(
+        raw: String,
+        originalKg: Float,
+        system: MeasurementSystem
+    ): Boolean {
+        val entered = MeasurementInput.parsePositiveWeight(raw) ?: return false
+        val formatted = formatWeightForForm(originalKg, system)
+        val originalDisplayed = MeasurementInput.parsePositiveWeight(formatted) ?: return false
+        return entered == originalDisplayed
     }
 }
 

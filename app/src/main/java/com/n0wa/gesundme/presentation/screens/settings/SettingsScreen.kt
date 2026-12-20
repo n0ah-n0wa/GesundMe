@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
@@ -51,8 +52,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.n0wa.gesundme.domain.model.WeightUnit
+import com.n0wa.gesundme.domain.model.MeasurementSystem
 import com.n0wa.gesundme.presentation.util.BiometricAuthHelper
+import com.n0wa.gesundme.presentation.util.WeightFormatter
 import com.n0wa.gesundme.presentation.util.PermissionHelper
 import com.n0wa.gesundme.presentation.viewmodel.SettingsViewModel
 
@@ -101,8 +103,10 @@ fun SettingsScreen(
         uiState = uiState,
         pendingPrivacyEnabled = pendingPrivacyEnabled,
         authenticationError = authenticationError,
-        onWeightUnitChange = viewModel::updateWeightUnit,
+        onMeasurementSystemChange = viewModel::updateMeasurementSystem,
         onHeightInputChange = viewModel::updateHeightInput,
+        onHeightFeetInputChange = viewModel::updateHeightFeetInput,
+        onHeightInchesInputChange = viewModel::updateHeightInchesInput,
         onReminderEnabledChange = { enabled ->
             if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 // Check if permission is already granted
@@ -199,12 +203,14 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsScreenContent(
+fun SettingsScreenContent(
     uiState: SettingsUiState,
     pendingPrivacyEnabled: Boolean?,
     authenticationError: String?,
-    onWeightUnitChange: (WeightUnit) -> Unit,
+    onMeasurementSystemChange: (MeasurementSystem) -> Unit,
     onHeightInputChange: (String) -> Unit,
+    onHeightFeetInputChange: (String) -> Unit,
+    onHeightInchesInputChange: (String) -> Unit,
     onReminderEnabledChange: (Boolean) -> Unit,
     onReminderTimeChange: (Int, Int) -> Unit,
     onPrivacyEnabledChange: (Boolean) -> Unit,
@@ -218,7 +224,7 @@ private fun SettingsScreenContent(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        if (uiState.isLoading && uiState.weightUnit == WeightUnit.KG && uiState.heightCm == 170) {
+        if (uiState.isLoading && uiState.measurementSystem == MeasurementSystem.METRIC && uiState.heightCm == 170) {
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
@@ -226,16 +232,20 @@ private fun SettingsScreenContent(
                 CircularProgressIndicator()
             }
         } else {
-            // Weight Unit Selection
-            WeightUnitCard(
-                selectedUnit = uiState.weightUnit,
-                onUnitSelected = onWeightUnitChange
+            MeasurementSystemCard(
+                selectedSystem = uiState.measurementSystem,
+                onSystemSelected = onMeasurementSystemChange
             )
 
-            // Height Input
             HeightInputCard(
+                measurementSystem = uiState.measurementSystem,
                 heightInput = uiState.heightInput,
-                onHeightInputChange = onHeightInputChange
+                heightFeetInput = uiState.heightFeetInput,
+                heightInchesInput = uiState.heightInchesInput,
+                errorMessage = uiState.errorMessage,
+                onHeightInputChange = onHeightInputChange,
+                onHeightFeetInputChange = onHeightFeetInputChange,
+                onHeightInchesInputChange = onHeightInchesInputChange
             )
 
             // Reminder Settings
@@ -300,9 +310,9 @@ private fun SettingsScreenContent(
 }
 
 @Composable
-private fun WeightUnitCard(
-    selectedUnit: WeightUnit,
-    onUnitSelected: (WeightUnit) -> Unit
+private fun MeasurementSystemCard(
+    selectedSystem: MeasurementSystem,
+    onSystemSelected: (MeasurementSystem) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -314,30 +324,37 @@ private fun WeightUnitCard(
                 .padding(16.dp)
         ) {
             Text(
-                text = "Weight Unit",
+                text = "Measurement System",
                 style = MaterialTheme.typography.titleMedium
             )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = measurementSystemHelperText(selectedSystem),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(modifier = Modifier.height(12.dp))
-            
-            WeightUnit.values().forEach { unit ->
+
+            MeasurementSystem.entries.forEach { system ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .toggleable(
-                            value = selectedUnit == unit,
-                            onValueChange = { onUnitSelected(unit) },
+                            value = selectedSystem == system,
+                            onValueChange = { onSystemSelected(system) },
                             role = Role.RadioButton
                         )
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 8.dp)
+                        .testTag("measurement_system_${system.name.lowercase()}"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(
-                        selected = selectedUnit == unit,
+                        selected = selectedSystem == system,
                         onClick = null
                     )
                     Spacer(modifier = Modifier.padding(start = 8.dp))
                     Text(
-                        text = unit.name,
+                        text = system.displayName,
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }
@@ -348,8 +365,14 @@ private fun WeightUnitCard(
 
 @Composable
 private fun HeightInputCard(
+    measurementSystem: MeasurementSystem,
     heightInput: String,
-    onHeightInputChange: (String) -> Unit
+    heightFeetInput: String,
+    heightInchesInput: String,
+    errorMessage: String?,
+    onHeightInputChange: (String) -> Unit,
+    onHeightFeetInputChange: (String) -> Unit,
+    onHeightInchesInputChange: (String) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -365,22 +388,85 @@ private fun HeightInputCard(
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(
-                value = heightInput,
-                onValueChange = onHeightInputChange,
-                label = { Text("Height (cm)") },
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                suffix = { Text("cm") }
-            )
+            if (measurementSystem == MeasurementSystem.METRIC) {
+                OutlinedTextField(
+                    value = heightInput,
+                    onValueChange = onHeightInputChange,
+                    label = { Text("Height (cm)") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("height_cm_input"),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    suffix = { Text("cm") },
+                    isError = errorMessage != null
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    OutlinedTextField(
+                        value = heightFeetInput,
+                        onValueChange = onHeightFeetInputChange,
+                        label = { Text("Feet") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("height_feet_input"),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        suffix = { Text("ft") },
+                        isError = errorMessage != null
+                    )
+                    OutlinedTextField(
+                        value = heightInchesInput,
+                        onValueChange = onHeightInchesInputChange,
+                        label = { Text("Inches") },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("height_inches_input"),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        suffix = { Text("in") },
+                        isError = errorMessage != null
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Used for BMI calculation",
+                text = heightHelperText(measurementSystem),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            errorMessage?.let { error ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = error,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         }
+    }
+}
+
+private val MeasurementSystem.displayName: String
+    get() = when (this) {
+        MeasurementSystem.METRIC -> "Metric"
+        MeasurementSystem.IMPERIAL -> "Imperial"
+    }
+
+private fun measurementSystemHelperText(system: MeasurementSystem): String {
+    return when (system) {
+        MeasurementSystem.METRIC -> "Weight is shown in ${WeightFormatter.unitLabel(system)} and height in cm."
+        MeasurementSystem.IMPERIAL -> "Weight is shown in ${WeightFormatter.unitLabel(system)} and height in feet and inches."
+    }
+}
+
+private fun heightHelperText(system: MeasurementSystem): String {
+    return when (system) {
+        MeasurementSystem.METRIC -> "Used for BMI calculation. Enter height in centimetres."
+        MeasurementSystem.IMPERIAL -> "Used for BMI calculation. Enter height in feet and inches."
     }
 }
 

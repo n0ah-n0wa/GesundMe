@@ -1,14 +1,13 @@
 package com.n0wa.gesundme.presentation.viewmodel
 
-import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.n0wa.gesundme.di.UseCases
+import com.n0wa.gesundme.domain.measurement.HeightSettingsForm
+import com.n0wa.gesundme.domain.model.MeasurementSystem
 import com.n0wa.gesundme.domain.model.UserSettings
-import com.n0wa.gesundme.domain.model.WeightUnit
 import com.n0wa.gesundme.presentation.screens.settings.SettingsUiState
-import com.n0wa.gesundme.presentation.util.PermissionHelper
-import com.n0wa.gesundme.presentation.util.ReminderScheduler
+import com.n0wa.gesundme.presentation.util.ReminderGateway
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,11 +20,16 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val useCases: UseCases,
-    private val application: Application
+    private val reminderGateway: ReminderGateway
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    private var heightForm = HeightSettingsForm.fromCanonical(
+        heightCm = 170,
+        system = MeasurementSystem.METRIC
+    )
 
     init {
         loadSettings()
@@ -34,10 +38,10 @@ class SettingsViewModel @Inject constructor(
     private fun loadSettings() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            
+
             useCases.getUserSettings()
                 .catch { e ->
-                    _uiState.update { 
+                    _uiState.update {
                         it.copy(
                             isLoading = false,
                             errorMessage = "Failed to load settings: ${e.message}"
@@ -45,57 +49,53 @@ class SettingsViewModel @Inject constructor(
                     }
                 }
                 .collect { settings ->
+                    heightForm = HeightSettingsForm.fromCanonical(
+                        heightCm = settings.heightCm,
+                        system = settings.measurementSystem
+                    )
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            weightUnit = settings.weightUnit,
-                            heightCm = settings.heightCm,
-                            heightInput = settings.heightCm.toString(),
                             reminderEnabled = settings.reminderEnabled,
                             reminderHour = settings.reminderHour,
                             reminderMinute = settings.reminderMinute,
                             privacyEnabled = settings.privacyEnabled,
                             errorMessage = null
-                        )
+                        ).withHeightForm(heightForm)
                     }
                 }
         }
     }
 
-    fun updateWeightUnit(unit: WeightUnit) {
-        _uiState.update { 
-            it.copy(
-                weightUnit = unit,
-                successMessage = null // Clear success message when settings change
-            )
+    fun updateMeasurementSystem(system: MeasurementSystem) {
+        heightForm = heightForm.switchSystem(system)
+        _uiState.update {
+            it.copy(successMessage = null).withHeightForm(heightForm)
         }
     }
 
     fun updateHeightInput(height: String) {
-        val heightValue = height.toIntOrNull()
-        val isValid = heightValue != null && heightValue > 0 && heightValue <= 300
-        
-        _uiState.update {
-            it.copy(
-                heightInput = height,
-                heightCm = heightValue ?: it.heightCm,
-                isSaveEnabled = isValid,
-                errorMessage = if (height.isNotEmpty() && !isValid) {
-                    "Height must be between 1 and 300 cm"
-                } else null,
-                successMessage = null // Clear success message when settings change
-            )
-        }
+        heightForm = heightForm.updateMetricInput(height)
+        publishHeightForm()
+    }
+
+    fun updateHeightFeetInput(feet: String) {
+        heightForm = heightForm.updateFeetInput(feet)
+        publishHeightForm()
+    }
+
+    fun updateHeightInchesInput(inches: String) {
+        heightForm = heightForm.updateInchesInput(inches)
+        publishHeightForm()
     }
 
     fun saveSettings() {
         viewModelScope.launch {
             val currentState = _uiState.value
-            
-            val heightValue = currentState.heightInput.toIntOrNull()
-            if (heightValue == null || heightValue <= 0 || heightValue > 300) {
+            val heightValue = heightForm.canonicalHeightForSave()
+            if (heightValue == null) {
                 _uiState.update {
-                    it.copy(errorMessage = "Please enter a valid height (1-300 cm)")
+                    it.copy(errorMessage = heightForm.saveErrorMessage())
                 }
                 return@launch
             }
@@ -104,20 +104,19 @@ class SettingsViewModel @Inject constructor(
 
             try {
                 val settings = UserSettings(
-                    weightUnit = currentState.weightUnit,
+                    weightUnit = currentState.measurementSystem.toWeightUnit(),
                     heightCm = heightValue,
                     reminderEnabled = currentState.reminderEnabled,
                     reminderHour = currentState.reminderHour,
                     reminderMinute = currentState.reminderMinute,
-                    privacyEnabled = currentState.privacyEnabled
+                    privacyEnabled = currentState.privacyEnabled,
+                    measurementSystem = currentState.measurementSystem
                 )
-                
+
                 useCases.updateUserSettings(settings)
-                
-                // Schedule or cancel reminder based on settings
+
                 if (settings.reminderEnabled) {
-                    // Check if notification permission is granted
-                    if (!PermissionHelper.hasNotificationPermission(application)) {
+                    if (!reminderGateway.hasNotificationPermission()) {
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -126,22 +125,24 @@ class SettingsViewModel @Inject constructor(
                         }
                         return@launch
                     }
-                    
-                    ReminderScheduler.scheduleDailyReminder(
-                        application,
+
+                    reminderGateway.scheduleDailyReminder(
                         settings.reminderHour,
                         settings.reminderMinute
                     )
                 } else {
-                    ReminderScheduler.cancelReminder(application)
+                    reminderGateway.cancelReminder()
                 }
-                
-                _uiState.update { 
+
+                heightForm = HeightSettingsForm.fromCanonical(
+                    heightCm = heightValue,
+                    system = settings.measurementSystem
+                )
+                _uiState.update {
                     it.copy(
                         isLoading = false,
-                        heightCm = heightValue,
                         successMessage = "Settings successfully saved"
-                    )
+                    ).withHeightForm(heightForm)
                 }
             } catch (e: Exception) {
                 _uiState.update {
@@ -155,7 +156,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateReminderEnabled(enabled: Boolean) {
-        _uiState.update { 
+        _uiState.update {
             it.copy(
                 reminderEnabled = enabled,
                 successMessage = null
@@ -164,7 +165,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateReminderTime(hour: Int, minute: Int) {
-        _uiState.update { 
+        _uiState.update {
             it.copy(
                 reminderHour = hour,
                 reminderMinute = minute,
@@ -176,18 +177,38 @@ class SettingsViewModel @Inject constructor(
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
     }
-    
+
     fun checkNotificationPermission(): Boolean {
-        return PermissionHelper.hasNotificationPermission(application)
+        return reminderGateway.hasNotificationPermission()
     }
-    
+
     fun updatePrivacyEnabled(enabled: Boolean) {
-        _uiState.update { 
+        _uiState.update {
             it.copy(
                 privacyEnabled = enabled,
                 successMessage = null
             )
         }
     }
+
+    private fun publishHeightForm() {
+        _uiState.update {
+            it.copy(
+                errorMessage = heightForm.liveErrorMessage(),
+                successMessage = null
+            ).withHeightForm(heightForm)
+        }
+    }
 }
 
+private fun SettingsUiState.withHeightForm(form: HeightSettingsForm): SettingsUiState {
+    return copy(
+        measurementSystem = form.measurementSystem,
+        weightUnit = form.measurementSystem.toWeightUnit(),
+        heightCm = form.canonicalHeightCm,
+        heightInput = form.metricInput,
+        heightFeetInput = form.feetInput,
+        heightInchesInput = form.inchesInput,
+        isSaveEnabled = form.isSaveEnabled()
+    )
+}

@@ -125,7 +125,7 @@ private fun LastWeightCard(
             )
             Spacer(modifier = Modifier.height(8.dp))
             if (weightEntry != null) {
-                val weight = WeightFormatter.formatWeight(weightEntry.weightKg, userSettings?.weightUnit)
+                val weight = WeightFormatter.formatWeight(weightEntry.weightKg, userSettings)
                 val date = DateFormatter.formatDate(weightEntry.timestamp)
                 Text(
                     text = weight,
@@ -218,7 +218,7 @@ private fun RecentEntryItem(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = WeightFormatter.formatWeight(entry.weightKg, userSettings?.weightUnit),
+                text = WeightFormatter.formatWeight(entry.weightKg, userSettings),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface
