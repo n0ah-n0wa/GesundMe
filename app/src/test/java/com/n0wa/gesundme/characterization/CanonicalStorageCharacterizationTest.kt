@@ -32,8 +32,8 @@ class CanonicalStorageCharacterizationTest {
         // The same numeric 70 interpreted as pounds would produce a BMI near 11.
         val expectedBmiFromKilograms = 70.0f / (1.70f * 1.70f)
         assertEquals(70.0f, entry.weightKg)
-        assertEquals(expectedBmiFromKilograms, statistics.bmi, 0.01f)
-        assertTrue(statistics.bmi in 24.0f..24.5f)
+        assertEquals(expectedBmiFromKilograms, statistics.bmi!!, 0.01f)
+        assertTrue(statistics.bmi!! in 24.0f..24.5f)
     }
 
     @Test
@@ -47,8 +47,8 @@ class CanonicalStorageCharacterizationTest {
         // 170 means 1.70 metres. Treating 170 as metres would collapse BMI to a near-zero value.
         assertEquals(170, stored.heightCm)
         assertEquals(1.70f, stored.heightCm / 100f)
-        assertEquals(70.0f / (1.70f * 1.70f), statistics.bmi, 0.01f)
-        assertTrue(statistics.bmi > 20f)
+        assertEquals(70.0f / (1.70f * 1.70f), statistics.bmi!!, 0.01f)
+        assertTrue(statistics.bmi!! > 20f)
     }
 
     @Test
