@@ -52,8 +52,9 @@ class GetUserSettingsUseCaseTest {
 
         // Then
         result.test {
-            assertEquals(WeightUnit.LBS, awaitItem().weightUnit)
-            assertEquals(180, awaitItem().heightCm)
+            val item = awaitItem()
+            assertEquals(WeightUnit.LBS, item.weightUnit)
+            assertEquals(180, item.heightCm)
             awaitComplete()
         }
     }
