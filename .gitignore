@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+IMPLEMENTATION_PROMPTS.md
+AUDIT_REPORT.md
+TECHNICAL_SPECIFICATION.md
