@@ -24,9 +24,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.n0wa.gesundme.domain.model.MeasurementSystem
 import com.n0wa.gesundme.domain.model.WeightEntry
 import com.n0wa.gesundme.domain.model.WeightStatistics
-import com.n0wa.gesundme.domain.model.WeightUnit
+import com.n0wa.gesundme.presentation.util.WeightFormatter
 import com.patrykandpatrick.vico.compose.axis.horizontal.bottomAxis
 import com.patrykandpatrick.vico.compose.axis.vertical.startAxis
 import com.patrykandpatrick.vico.compose.chart.Chart
@@ -56,7 +57,7 @@ fun WeightChart(
     
     // For single entry, we can still show the chart, but skip average line
     val hasMultipleEntries = sortedEntries.size > 1
-    val weightUnit = userSettings?.weightUnit ?: WeightUnit.KG
+    val measurementSystem = userSettings?.measurementSystem ?: MeasurementSystem.METRIC
     
     // State for touch interaction
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
@@ -66,12 +67,9 @@ fun WeightChart(
     val density = LocalDensity.current
     
     // Convert entries to chart data
-    val chartEntries = remember(sortedEntries, weightUnit) {
+    val chartEntries = remember(sortedEntries, measurementSystem) {
         sortedEntries.mapIndexed { index, entry ->
-            val weight = when (weightUnit) {
-                WeightUnit.LBS -> entry.weightKg * 2.20462f
-                WeightUnit.KG -> entry.weightKg
-            }
+            val weight = WeightFormatter.displayWeightValue(entry.weightKg, measurementSystem)
             entryOf(index.toFloat(), weight)
         }
     }
@@ -82,10 +80,7 @@ fun WeightChart(
 
     // Create average line entries
     val averageWeight = statistics?.averageWeight ?: 0f
-    val averageWeightDisplay = when (weightUnit) {
-        WeightUnit.LBS -> averageWeight * 2.20462f
-        WeightUnit.KG -> averageWeight
-    }
+    val averageWeightDisplay = WeightFormatter.displayWeightValue(averageWeight, measurementSystem)
     val averageLineEntries = remember(sortedEntries.size, averageWeightDisplay) {
         sortedEntries.indices.map { index ->
             entryOf(index.toFloat(), averageWeightDisplay)
@@ -94,7 +89,7 @@ fun WeightChart(
 
     // Weight formatter for Y-axis
     val weightFormatter = AxisValueFormatter<AxisPosition.Vertical.Start> { value, _ ->
-        String.format(Locale.getDefault(), "%.1f", value)
+        WeightFormatter.formatNumber(value.toDouble())
     }
 
     // Date formatter for X-axis (dd.mm format)
@@ -218,10 +213,7 @@ fun WeightChart(
             touchPosition?.let { position ->
                 if (index >= 0 && index < sortedEntries.size) {
                     val entry = sortedEntries[index]
-                    val weight = when (weightUnit) {
-                        WeightUnit.LBS -> entry.weightKg * 2.20462f
-                        WeightUnit.KG -> entry.weightKg
-                    }
+                    val weightText = WeightFormatter.formatWeight(entry.weightKg, measurementSystem)
                     
                     // Format date as dd.mm
                     val calendar = java.util.Calendar.getInstance().apply {
@@ -230,7 +222,6 @@ fun WeightChart(
                     val day = calendar.get(java.util.Calendar.DAY_OF_MONTH)
                     val month = calendar.get(java.util.Calendar.MONTH) + 1
                     val dateText = String.format(Locale.getDefault(), "%02d.%02d", day, month)
-                    val weightText = String.format(Locale.getDefault(), "%.1f %s", weight, weightUnit.name)
                     
                     // Calculate tooltip position (above touch point, but keep within bounds)
                     val tooltipWidth = 150 // Approximate tooltip width in pixels

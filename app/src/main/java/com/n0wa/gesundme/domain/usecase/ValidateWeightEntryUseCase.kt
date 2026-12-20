@@ -1,6 +1,6 @@
 package com.n0wa.gesundme.domain.usecase
 
-import com.n0wa.gesundme.domain.model.WeightEntry
+import com.n0wa.gesundme.domain.measurement.MeasurementInput
 
 sealed class ValidationResult {
     data object Valid : ValidationResult()
@@ -13,10 +13,7 @@ class ValidateWeightEntryUseCase {
         dateMillis: Long,
         timeMillis: Long
     ): ValidationResult {
-        // Validate weight (normalize comma to period for decimal separator)
-        val normalizedWeight = weight.replace(',', '.')
-        val weightValue = normalizedWeight.toFloatOrNull()
-        if (weightValue == null || weightValue <= 0) {
+        if (parseWeight(weight) == null) {
             return ValidationResult.Invalid("Weight must be greater than 0")
         }
 
@@ -57,9 +54,6 @@ class ValidateWeightEntryUseCase {
     }
 
     fun parseWeight(weight: String): Float? {
-        // Normalize comma to period for decimal separator (supports both formats)
-        val normalizedWeight = weight.replace(',', '.')
-        return normalizedWeight.toFloatOrNull()?.takeIf { it > 0 }
+        return MeasurementInput.parsePositiveWeight(weight)?.toFloat()
     }
 }
-

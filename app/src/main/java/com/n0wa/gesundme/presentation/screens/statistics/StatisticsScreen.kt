@@ -30,7 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.n0wa.gesundme.domain.model.TimePeriod
-import com.n0wa.gesundme.domain.model.WeightUnit
 import com.n0wa.gesundme.presentation.components.WeightChart
 import com.n0wa.gesundme.presentation.util.DateFormatter
 import com.n0wa.gesundme.presentation.util.WeightFormatter
@@ -155,12 +154,12 @@ private fun StatisticsCards(
         ) {
             StatisticCard(
                 title = "Min",
-                value = WeightFormatter.formatWeight(statistics.minWeight, userSettings?.weightUnit),
+                value = WeightFormatter.formatWeight(statistics.minWeight, userSettings),
                 modifier = Modifier.weight(1f)
             )
             StatisticCard(
                 title = "Max",
-                value = WeightFormatter.formatWeight(statistics.maxWeight, userSettings?.weightUnit),
+                value = WeightFormatter.formatWeight(statistics.maxWeight, userSettings),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -170,7 +169,7 @@ private fun StatisticsCards(
         ) {
             StatisticCard(
                 title = "Average",
-                value = WeightFormatter.formatWeight(statistics.averageWeight, userSettings?.weightUnit),
+                value = WeightFormatter.formatWeight(statistics.averageWeight, userSettings),
                 modifier = Modifier.weight(1f)
             )
             StatisticCard(
@@ -182,14 +181,14 @@ private fun StatisticsCards(
         StatisticCard(
             title = "Change vs Previous Period",
             value = statistics.weightChange?.let { 
-                WeightFormatter.formatWeightChange(it, userSettings?.weightUnit) 
+                WeightFormatter.formatWeightChange(it, userSettings) 
             } ?: "N/A",
             modifier = Modifier.fillMaxWidth()
         )
         StatisticCard(
             title = "Total Change",
             value = statistics.averageWeightChange?.let { 
-                WeightFormatter.formatWeightChange(it, userSettings?.weightUnit) 
+                WeightFormatter.formatWeightChange(it, userSettings) 
             } ?: "N/A",
             modifier = Modifier.fillMaxWidth()
         )

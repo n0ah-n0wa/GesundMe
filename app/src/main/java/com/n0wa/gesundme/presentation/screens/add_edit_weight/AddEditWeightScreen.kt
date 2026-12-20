@@ -28,16 +28,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.n0wa.gesundme.domain.model.WeightUnit
+import com.n0wa.gesundme.domain.model.MeasurementSystem
 import com.n0wa.gesundme.presentation.components.DatePickerDialog
 import com.n0wa.gesundme.presentation.components.TimeInputField
 import com.n0wa.gesundme.presentation.util.DateFormatter
+import com.n0wa.gesundme.presentation.util.WeightFormatter
 import com.n0wa.gesundme.presentation.viewmodel.AddEditWeightViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -53,12 +53,11 @@ fun AddEditWeightScreen(
         viewModel.loadEntryForEdit(entryId)
     }
 
-    // Navigate back after showing success message in edit mode
-    LaunchedEffect(uiState.successMessage) {
-        if (uiState.successMessage != null && uiState.isEditMode) {
-            delay(1500) // Show success message for 1.5 seconds
-            // Set refresh flag before navigating back
-            onBackClick()
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                AddEditWeightUiEvent.Saved -> onBackClick()
+            }
         }
     }
 
@@ -81,12 +80,7 @@ fun AddEditWeightScreen(
             onTimeStringChange = viewModel::updateTimeString,
             onShowDatePicker = viewModel::showDatePicker,
             onSaveClick = {
-                if (uiState.isEditMode) {
-                    viewModel.saveEntry()
-                } else {
-                    viewModel.saveEntry()
-                    onBackClick()
-                }
+                viewModel.saveEntry()
             },
             onCancelClick = onBackClick,
             modifier = Modifier.padding(paddingValues)
@@ -132,7 +126,7 @@ private fun AddEditWeightScreenContent(
             // Weight Input
             WeightInputCard(
                 weight = uiState.weight,
-                unit = uiState.userSettings?.weightUnit,
+                measurementSystem = uiState.userSettings?.measurementSystem,
                 onWeightChange = onWeightChange
             )
 
@@ -217,7 +211,7 @@ private fun AddEditWeightScreenContent(
 @Composable
 private fun WeightInputCard(
     weight: String,
-    unit: WeightUnit?,
+    measurementSystem: MeasurementSystem?,
     onWeightChange: (String) -> Unit
 ) {
     Card(
@@ -237,7 +231,7 @@ private fun WeightInputCard(
             OutlinedTextField(
                 value = weight,
                 onValueChange = onWeightChange,
-                label = { Text("Weight (${unit?.name ?: WeightUnit.KG.name})") },
+                label = { Text("Weight (${WeightFormatter.unitLabel(measurementSystem)})") },
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true

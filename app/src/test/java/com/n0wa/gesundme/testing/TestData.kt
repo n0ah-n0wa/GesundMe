@@ -1,8 +1,10 @@
 package com.n0wa.gesundme.testing
 
+import com.n0wa.gesundme.domain.model.MeasurementSystem
 import com.n0wa.gesundme.domain.model.UserSettings
 import com.n0wa.gesundme.domain.model.WeightEntry
 import com.n0wa.gesundme.domain.model.WeightUnit
+import com.n0wa.gesundme.domain.model.toMeasurementSystem
 
 /**
  * Stable domain fixtures. Weight values are kilograms; height values are centimetres;
@@ -30,7 +32,8 @@ object TestData {
         reminderEnabled: Boolean = false,
         reminderHour: Int = 9,
         reminderMinute: Int = 0,
-        privacyEnabled: Boolean = false
+        privacyEnabled: Boolean = false,
+        measurementSystem: MeasurementSystem = weightUnit.toMeasurementSystem()
     ): UserSettings {
         return UserSettings(
             weightUnit = weightUnit,
@@ -38,7 +41,8 @@ object TestData {
             reminderEnabled = reminderEnabled,
             reminderHour = reminderHour,
             reminderMinute = reminderMinute,
-            privacyEnabled = privacyEnabled
+            privacyEnabled = privacyEnabled,
+            measurementSystem = measurementSystem
         )
     }
 }

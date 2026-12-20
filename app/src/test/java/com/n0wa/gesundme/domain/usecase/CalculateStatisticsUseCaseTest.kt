@@ -115,6 +115,19 @@ class CalculateStatisticsUseCaseTest {
     }
 
     @Test
+    fun `BMI stays invariant when only the display system changes`() {
+        val entries = listOf(WeightEntry(1L, 1000L, 70.0f))
+        val metric = UserSettings(WeightUnit.KG, 170, measurementSystem = com.n0wa.gesundme.domain.model.MeasurementSystem.METRIC)
+        val imperial = UserSettings(WeightUnit.LBS, 170, measurementSystem = com.n0wa.gesundme.domain.model.MeasurementSystem.IMPERIAL)
+
+        val metricBmi = useCase(entries, metric).bmi
+        val imperialBmi = useCase(entries, imperial).bmi
+
+        assertEquals(metricBmi, imperialBmi, 0.0f)
+        assertEquals(70.0f / (1.7f * 1.7f), imperialBmi, 0.01f)
+    }
+
+    @Test
     fun `invoke returns zero BMI for zero height`() {
         // Given
         val entries = listOf(WeightEntry(1L, 1000L, 70.0f))

@@ -7,6 +7,8 @@ import com.n0wa.gesundme.data.repository.SettingsRepositoryImpl
 import com.n0wa.gesundme.data.repository.WeightRepositoryImpl
 import com.n0wa.gesundme.domain.repository.SettingsRepository
 import com.n0wa.gesundme.domain.repository.WeightRepository
+import com.n0wa.gesundme.presentation.util.AndroidReminderGateway
+import com.n0wa.gesundme.presentation.util.ReminderGateway
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -54,6 +56,14 @@ abstract class RepositoryModule {
             @ApplicationContext context: Context
         ): UserPreferencesDataStore {
             return UserPreferencesDataStore(context)
+        }
+
+        @Provides
+        @Singleton
+        fun provideReminderGateway(
+            @ApplicationContext context: Context
+        ): ReminderGateway {
+            return AndroidReminderGateway(context)
         }
     }
 }

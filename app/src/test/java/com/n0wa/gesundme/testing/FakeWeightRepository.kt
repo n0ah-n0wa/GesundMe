@@ -2,6 +2,7 @@ package com.n0wa.gesundme.testing
 
 import com.n0wa.gesundme.domain.model.WeightEntry
 import com.n0wa.gesundme.domain.repository.WeightRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -18,7 +19,16 @@ class FakeWeightRepository(
     private val entries = MutableStateFlow(initialEntries.sortedByDescending { it.timestamp })
     private var nextId: Long = (initialEntries.maxOfOrNull { it.id } ?: 0L) + 1L
 
+    var persistBarrier: CompletableDeferred<Unit>? = null
+    var persistFailure: Throwable? = null
+    var addCalls: Int = 0
+        private set
+    var updateCalls: Int = 0
+        private set
+
     override suspend fun add(entry: WeightEntry) {
+        addCalls += 1
+        awaitPersistGate()
         val stored = if (entry.id == 0L) {
             entry.copy(id = nextId++)
         } else {
@@ -32,6 +42,8 @@ class FakeWeightRepository(
     }
 
     override suspend fun update(entry: WeightEntry) {
+        updateCalls += 1
+        awaitPersistGate()
         entries.update { current ->
             current.map { existing -> if (existing.id == entry.id) entry else existing }
                 .sortedByDescending { it.timestamp }
@@ -51,4 +63,9 @@ class FakeWeightRepository(
     }
 
     fun snapshot(): List<WeightEntry> = entries.value
+
+    private suspend fun awaitPersistGate() {
+        persistBarrier?.await()
+        persistFailure?.let { throw it }
+    }
 }
