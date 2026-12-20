@@ -26,7 +26,7 @@ interface WeightEntryDao {
     @Query("SELECT * FROM weight_entries ORDER BY timestamp DESC")
     fun getAll(): Flow<List<WeightEntryEntity>>
 
-    @Query("SELECT * FROM weight_entries WHERE timestamp >= :start AND timestamp <= :end ORDER BY timestamp DESC")
-    fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntryEntity>>
+    @Query("SELECT * FROM weight_entries WHERE timestamp >= :startInclusive AND timestamp < :endExclusive ORDER BY timestamp DESC")
+    fun getByPeriod(startInclusive: Long, endExclusive: Long): Flow<List<WeightEntryEntity>>
 }
 

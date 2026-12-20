@@ -31,7 +31,7 @@ class WeightRepositoryImpl(
     }
 
     override fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntry>> {
-        return dao.getByPeriod(start, end).map { entities ->
+        return dao.getByPeriod(startInclusive = start, endExclusive = end).map { entities ->
             entities.map { it.toDomain() }
         }
     }

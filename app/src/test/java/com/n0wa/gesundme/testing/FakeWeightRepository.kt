@@ -58,7 +58,7 @@ class FakeWeightRepository(
 
     override fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntry>> {
         return entries.map { current ->
-            current.filter { it.timestamp in start..end }
+            current.filter { it.timestamp >= start && it.timestamp < end }
         }
     }
 

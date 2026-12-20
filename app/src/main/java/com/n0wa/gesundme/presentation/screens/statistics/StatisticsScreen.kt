@@ -1,9 +1,9 @@
 package com.n0wa.gesundme.presentation.screens.statistics
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,36 +22,45 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.n0wa.gesundme.domain.model.TimePeriod
 import com.n0wa.gesundme.presentation.components.WeightChart
-import com.n0wa.gesundme.presentation.util.DateFormatter
 import com.n0wa.gesundme.presentation.util.WeightFormatter
 import com.n0wa.gesundme.presentation.viewmodel.StatisticsViewModel
+import java.time.LocalDate
 
 @Composable
 fun StatisticsScreen(
     viewModel: StatisticsViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     StatisticsScreenContent(
         uiState = uiState,
-        onPeriodSelected = viewModel::selectPeriod
+        onPeriodSelected = viewModel::selectPeriod,
+        onCustomRangeConfirmed = viewModel::selectCustomRange
     )
 }
 
 @Composable
-private fun StatisticsScreenContent(
+fun StatisticsScreenContent(
     uiState: StatisticsUiState,
-    onPeriodSelected: (TimePeriod) -> Unit
+    onPeriodSelected: (TimePeriod) -> Unit,
+    onCustomRangeConfirmed: (LocalDate, LocalDate) -> Unit
 ) {
+    var showCustomRangePicker by rememberSaveable { mutableStateOf(false) }
+    val customRange = uiState.selectedRange as? StatisticsRangeSelection.Custom
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -60,7 +69,24 @@ private fun StatisticsScreenContent(
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        if (uiState.isLoading && uiState.statistics == null) {
+        PeriodSelector(
+            selectedRange = uiState.selectedRange,
+            onPeriodSelected = onPeriodSelected,
+            onCustomSelected = { showCustomRangePicker = true }
+        )
+
+        customRange?.let { range ->
+            Text(
+                text = CustomRangeDates.formatRange(
+                    range.startDateInclusive,
+                    range.endDateInclusive
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag("statistics_custom_range_label")
+            )
+        }
+
+        if (uiState.isLoading) {
             Box(
                 modifier = Modifier.fillMaxWidth(),
                 contentAlignment = Alignment.Center
@@ -68,13 +94,6 @@ private fun StatisticsScreenContent(
                 CircularProgressIndicator()
             }
         } else {
-            // Period Selector
-            PeriodSelector(
-                selectedPeriod = uiState.selectedPeriod,
-                onPeriodSelected = onPeriodSelected
-            )
-
-            // Statistics Cards
             uiState.statistics?.let { statistics ->
                 StatisticsCards(
                     statistics = statistics,
@@ -82,14 +101,21 @@ private fun StatisticsScreenContent(
                 )
             }
 
-            // Chart
+            if (uiState.isEmpty) {
+                Text(
+                    text = "No measurements in this period",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             ChartCard(
                 entries = uiState.entries,
                 statistics = uiState.statistics,
-                userSettings = uiState.userSettings
+                userSettings = uiState.userSettings,
+                selectionResetKey = uiState.selectedRange
             )
 
-            // Error Message
             uiState.errorMessage?.let { error ->
                 Text(
                     text = error,
@@ -97,18 +123,34 @@ private fun StatisticsScreenContent(
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
-            
-            // Bottom spacer to ensure content is scrollable above navigation bar
-            Spacer(modifier = Modifier.height(80.dp))
         }
+
+        Spacer(modifier = Modifier.height(80.dp))
+    }
+
+    if (showCustomRangePicker) {
+        CustomDateRangeDialog(
+            today = uiState.today,
+            initialStartDate = customRange?.startDateInclusive,
+            initialEndDate = customRange?.endDateInclusive,
+            onConfirm = { start, end ->
+                showCustomRangePicker = false
+                onCustomRangeConfirmed(start, end)
+            },
+            onCancel = { showCustomRangePicker = false }
+        )
     }
 }
 
 @Composable
 private fun PeriodSelector(
-    selectedPeriod: TimePeriod,
-    onPeriodSelected: (TimePeriod) -> Unit
+    selectedRange: StatisticsRangeSelection,
+    onPeriodSelected: (TimePeriod) -> Unit,
+    onCustomSelected: () -> Unit
 ) {
+    val selectedPeriod = (selectedRange as? StatisticsRangeSelection.Predefined)?.period
+    val customSelected = selectedRange is StatisticsRangeSelection.Custom
+
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -118,23 +160,37 @@ private fun PeriodSelector(
             modifier = Modifier.padding(bottom = 8.dp)
         )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TimePeriod.values().forEach { period ->
                 FilterChip(
                     selected = selectedPeriod == period,
                     onClick = { onPeriodSelected(period) },
-                    label = { 
+                    label = {
                         Text(
                             text = period.displayName,
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1
                         )
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.testTag(period.testTag)
                 )
             }
+            FilterChip(
+                selected = customSelected,
+                onClick = onCustomSelected,
+                label = {
+                    Text(
+                        text = "Custom",
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1
+                    )
+                },
+                modifier = Modifier.testTag("statistics_period_custom")
+            )
         }
     }
 }
@@ -154,12 +210,12 @@ private fun StatisticsCards(
         ) {
             StatisticCard(
                 title = "Min",
-                value = WeightFormatter.formatWeight(statistics.minWeight, userSettings),
+                value = formatOptionalWeight(statistics.minWeight, userSettings),
                 modifier = Modifier.weight(1f)
             )
             StatisticCard(
                 title = "Max",
-                value = WeightFormatter.formatWeight(statistics.maxWeight, userSettings),
+                value = formatOptionalWeight(statistics.maxWeight, userSettings),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -169,26 +225,28 @@ private fun StatisticsCards(
         ) {
             StatisticCard(
                 title = "Average",
-                value = WeightFormatter.formatWeight(statistics.averageWeight, userSettings),
+                value = formatOptionalWeight(statistics.averageWeight, userSettings),
                 modifier = Modifier.weight(1f)
             )
             StatisticCard(
                 title = "BMI",
-                value = String.format(java.util.Locale.getDefault(), "%.1f", statistics.bmi),
+                value = statistics.bmi?.let {
+                    String.format(java.util.Locale.getDefault(), "%.1f", it)
+                } ?: "N/A",
                 modifier = Modifier.weight(1f)
             )
         }
         StatisticCard(
             title = "Change vs Previous Period",
-            value = statistics.weightChange?.let { 
-                WeightFormatter.formatWeightChange(it, userSettings) 
+            value = statistics.weightChange?.let {
+                WeightFormatter.formatWeightChange(it, userSettings)
             } ?: "N/A",
             modifier = Modifier.fillMaxWidth()
         )
         StatisticCard(
             title = "Total Change",
-            value = statistics.averageWeightChange?.let { 
-                WeightFormatter.formatWeightChange(it, userSettings) 
+            value = statistics.totalChange?.let {
+                WeightFormatter.formatWeightChange(it, userSettings)
             } ?: "N/A",
             modifier = Modifier.fillMaxWidth()
         )
@@ -230,7 +288,8 @@ private fun StatisticCard(
 private fun ChartCard(
     entries: List<com.n0wa.gesundme.domain.model.WeightEntry>,
     statistics: com.n0wa.gesundme.domain.model.WeightStatistics?,
-    userSettings: com.n0wa.gesundme.domain.model.UserSettings?
+    userSettings: com.n0wa.gesundme.domain.model.UserSettings?,
+    selectionResetKey: Any?
 ) {
     Card(
         modifier = Modifier
@@ -256,10 +315,18 @@ private fun ChartCard(
                 entries = entries,
                 statistics = statistics,
                 userSettings = userSettings,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                selectionResetKey = selectionResetKey
             )
         }
     }
+}
+
+private fun formatOptionalWeight(
+    weightKg: Float?,
+    userSettings: com.n0wa.gesundme.domain.model.UserSettings?
+): String {
+    return weightKg?.let { WeightFormatter.formatWeight(it, userSettings) } ?: "N/A"
 }
 
 private val TimePeriod.displayName: String
@@ -272,3 +339,12 @@ private val TimePeriod.displayName: String
         TimePeriod.MAX -> "Max"
     }
 
+private val TimePeriod.testTag: String
+    get() = when (this) {
+        TimePeriod.DAY -> "statistics_period_day"
+        TimePeriod.WEEK -> "statistics_period_week"
+        TimePeriod.MONTH -> "statistics_period_month"
+        TimePeriod.SIX_MONTHS -> "statistics_period_six_months"
+        TimePeriod.YEAR -> "statistics_period_year"
+        TimePeriod.MAX -> "statistics_period_max"
+    }

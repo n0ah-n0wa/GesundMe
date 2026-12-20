@@ -8,6 +8,7 @@ interface WeightRepository {
     suspend fun update(entry: WeightEntry)
     suspend fun delete(id: Long)
     fun getAll(): Flow<List<WeightEntry>>
+    /** Half-open query: [start, end). */
     fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntry>>
 }
 

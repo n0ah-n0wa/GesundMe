@@ -46,7 +46,8 @@ fun WeightChart(
     entries: List<WeightEntry>,
     statistics: WeightStatistics?,
     userSettings: com.n0wa.gesundme.domain.model.UserSettings?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selectionResetKey: Any? = null
 ) {
     if (entries.isEmpty()) {
         return
@@ -60,8 +61,8 @@ fun WeightChart(
     val measurementSystem = userSettings?.measurementSystem ?: MeasurementSystem.METRIC
     
     // State for touch interaction
-    var selectedIndex by remember { mutableStateOf<Int?>(null) }
-    var touchPosition by remember { mutableStateOf<Offset?>(null) }
+    var selectedIndex by remember(selectionResetKey) { mutableStateOf<Int?>(null) }
+    var touchPosition by remember(selectionResetKey) { mutableStateOf<Offset?>(null) }
     var containerSize by remember { mutableStateOf(Size.Zero) }
     
     val density = LocalDensity.current
@@ -78,12 +79,18 @@ fun WeightChart(
         entryModelOf(chartEntries)
     }
 
-    // Create average line entries
-    val averageWeight = statistics?.averageWeight ?: 0f
-    val averageWeightDisplay = WeightFormatter.displayWeightValue(averageWeight, measurementSystem)
+    // Create average line entries from canonical average, converted only for display
+    val averageWeight = statistics?.averageWeight
+    val averageWeightDisplay = averageWeight?.let {
+        WeightFormatter.displayWeightValue(it, measurementSystem)
+    }
     val averageLineEntries = remember(sortedEntries.size, averageWeightDisplay) {
-        sortedEntries.indices.map { index ->
-            entryOf(index.toFloat(), averageWeightDisplay)
+        if (averageWeightDisplay == null) {
+            emptyList()
+        } else {
+            sortedEntries.indices.map { index ->
+                entryOf(index.toFloat(), averageWeightDisplay)
+            }
         }
     }
 
@@ -110,7 +117,7 @@ fun WeightChart(
 
     // Combine main line and average line into single chart
     // Only show average line if we have multiple entries and statistics
-    val combinedChartModel = if (statistics != null && hasMultipleEntries) {
+    val combinedChartModel = if (statistics?.averageWeight != null && hasMultipleEntries) {
         entryModelOf(
             chartEntries, // Main weight line (series 0)
             averageLineEntries // Average line (series 1)
@@ -157,7 +164,7 @@ fun WeightChart(
                             pointSize = 6.dp
                         ),
                         // Average dashed line (only if statistics available and multiple entries)
-                        if (statistics != null && hasMultipleEntries) {
+                        if (statistics?.averageWeight != null && hasMultipleEntries) {
                             lineSpec(
                                 lineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
                                 lineThickness = 2.dp,
