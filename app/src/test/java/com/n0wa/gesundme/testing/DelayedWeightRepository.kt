@@ -46,6 +46,12 @@ class DelayedWeightRepository(
 
     override fun getAll(): Flow<List<WeightEntry>> = delegate.getAll()
 
+    override suspend fun getById(id: Long): WeightEntry? = delegate.getById(id)
+
+    override suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean {
+        return delegate.existsInRange(startInclusive, endExclusive)
+    }
+
     override fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntry>> {
         val key = start to end
         return flow {

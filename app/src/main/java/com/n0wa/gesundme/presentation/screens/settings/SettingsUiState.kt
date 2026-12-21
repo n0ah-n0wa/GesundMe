@@ -14,6 +14,8 @@ data class SettingsUiState(
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 9,
     val reminderMinute: Int = 0,
+    val remindersUnavailable: Boolean = false,
+    val reminderStatusMessage: String? = null,
     val privacyEnabled: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null,

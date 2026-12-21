@@ -163,6 +163,84 @@ class SettingsViewModelTest {
         assertTrue(state.privacyEnabled)
     }
 
+    @Test
+    fun `enabling reminders and saving schedules the configured local time`() = runTest {
+        settingsRepository.updateSettings(
+            TestData.userSettings(reminderEnabled = false, reminderHour = 8, reminderMinute = 15)
+        )
+        viewModelStore.clear()
+        viewModel = createViewModel()
+
+        viewModel.updateReminderEnabled(true)
+        viewModel.updateReminderTime(8, 15)
+        viewModel.saveSettings()
+
+        assertTrue(settingsRepository.snapshot().reminderEnabled)
+        assertEquals(8, reminderGateway.scheduledHour)
+        assertEquals(15, reminderGateway.scheduledMinute)
+        assertEquals(1, reminderGateway.scheduleCalls)
+    }
+
+    @Test
+    fun `disabling reminders and saving cancels the pending alarm`() = runTest {
+        viewModel.updateReminderEnabled(false)
+        viewModel.saveSettings()
+
+        assertFalse(settingsRepository.snapshot().reminderEnabled)
+        assertEquals(1, reminderGateway.cancelCalls)
+        assertEquals(0, reminderGateway.scheduleCalls)
+    }
+
+    @Test
+    fun `changing reminder time replaces the scheduled alarm`() = runTest {
+        viewModel.updateReminderTime(7, 5)
+        viewModel.saveSettings()
+
+        assertEquals(7, settingsRepository.snapshot().reminderHour)
+        assertEquals(5, settingsRepository.snapshot().reminderMinute)
+        assertEquals(7, reminderGateway.scheduledHour)
+        assertEquals(5, reminderGateway.scheduledMinute)
+        assertEquals(1, reminderGateway.scheduleCalls)
+    }
+
+    @Test
+    fun `saving unrelated settings does not reschedule or cancel reminders`() = runTest {
+        viewModel.updateHeightInput("182")
+        viewModel.saveSettings()
+
+        assertEquals(182, settingsRepository.snapshot().heightCm)
+        assertTrue(settingsRepository.snapshot().reminderEnabled)
+        assertEquals(0, reminderGateway.scheduleCalls)
+        assertEquals(0, reminderGateway.cancelCalls)
+    }
+
+    @Test
+    fun `revoked notification permission keeps the preference and reports reminders unavailable`() = runTest {
+        reminderGateway.permissionGranted = false
+        viewModel.refreshReminderAvailability()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.reminderEnabled)
+        assertTrue(state.remindersUnavailable)
+        assertEquals(SettingsViewModel.REMINDERS_UNAVAILABLE_MESSAGE, state.reminderStatusMessage)
+        assertEquals(0, reminderGateway.scheduleCalls)
+    }
+
+    @Test
+    fun `denied permission does not persist reminders as actively enabled`() = runTest {
+        settingsRepository.updateSettings(TestData.userSettings(reminderEnabled = false))
+        reminderGateway.permissionGranted = false
+        viewModelStore.clear()
+        viewModel = createViewModel()
+
+        viewModel.updateReminderEnabled(true)
+        viewModel.saveSettings()
+
+        assertFalse(settingsRepository.snapshot().reminderEnabled)
+        assertEquals(0, reminderGateway.scheduleCalls)
+        assertEquals(SettingsViewModel.REMINDERS_UNAVAILABLE_MESSAGE, viewModel.uiState.value.errorMessage)
+    }
+
     private fun createViewModel(): SettingsViewModel {
         val weightRepository = FakeWeightRepository()
         val viewModel = SettingsViewModel(

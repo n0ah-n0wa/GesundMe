@@ -26,12 +26,21 @@ import com.n0wa.gesundme.presentation.navigation.AppRootScaffold
 import com.n0wa.gesundme.presentation.navigation.NavGraph
 import com.n0wa.gesundme.presentation.navigation.Screen
 import com.n0wa.gesundme.presentation.util.BiometricAuthHelper
+import com.n0wa.gesundme.presentation.util.ReminderReconciler
 import com.n0wa.gesundme.presentation.viewmodel.SettingsViewModel
 import com.n0wa.gesundme.ui.theme.GesundMeTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
+
+    @Inject
+    lateinit var reminderReconciler: ReminderReconciler
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -39,6 +48,13 @@ class MainActivity : FragmentActivity() {
             GesundMeTheme {
                 PrivacyProtectedContent()
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        CoroutineScope(Dispatchers.IO).launch {
+            reminderReconciler.reconcile()
         }
     }
 }
