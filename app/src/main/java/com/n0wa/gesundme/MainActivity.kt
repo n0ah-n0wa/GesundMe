@@ -21,8 +21,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.runtime.collectAsState
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.compose.material3.Scaffold
 import com.n0wa.gesundme.presentation.components.BottomNavigationBar
+import com.n0wa.gesundme.presentation.navigation.AppRootScaffold
 import com.n0wa.gesundme.presentation.navigation.NavGraph
 import com.n0wa.gesundme.presentation.navigation.Screen
 import com.n0wa.gesundme.presentation.util.BiometricAuthHelper
@@ -137,16 +137,13 @@ private fun AppContent() {
         Screen.Settings.route
     )
     
-    Scaffold(
-        bottomBar = {
-            if (showBottomNav) {
-                BottomNavigationBar(navController = navController)
-            }
-        }
-    ) { paddingValues ->
+    AppRootScaffold(
+        showBottomNav = showBottomNav,
+        bottomBar = { BottomNavigationBar(navController = navController) }
+    ) {
         NavGraph(
             navController = navController,
-            modifier = Modifier
+            modifier = Modifier.fillMaxSize()
         )
     }
 }

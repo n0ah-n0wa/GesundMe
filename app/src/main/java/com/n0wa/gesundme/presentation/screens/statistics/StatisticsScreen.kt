@@ -6,13 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -64,7 +61,6 @@ fun StatisticsScreenContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars)
             .padding(16.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -113,7 +109,8 @@ fun StatisticsScreenContent(
                 entries = uiState.entries,
                 statistics = uiState.statistics,
                 userSettings = uiState.userSettings,
-                selectionResetKey = uiState.selectedRange
+                selectionResetKey = uiState.selectedRange,
+                selectedRange = uiState.selectedRange
             )
 
             uiState.errorMessage?.let { error ->
@@ -124,8 +121,6 @@ fun StatisticsScreenContent(
                 )
             }
         }
-
-        Spacer(modifier = Modifier.height(80.dp))
     }
 
     if (showCustomRangePicker) {
@@ -289,7 +284,8 @@ private fun ChartCard(
     entries: List<com.n0wa.gesundme.domain.model.WeightEntry>,
     statistics: com.n0wa.gesundme.domain.model.WeightStatistics?,
     userSettings: com.n0wa.gesundme.domain.model.UserSettings?,
-    selectionResetKey: Any?
+    selectionResetKey: Any?,
+    selectedRange: StatisticsRangeSelection
 ) {
     Card(
         modifier = Modifier
@@ -316,7 +312,8 @@ private fun ChartCard(
                 statistics = statistics,
                 userSettings = userSettings,
                 modifier = Modifier.fillMaxSize(),
-                selectionResetKey = selectionResetKey
+                selectionResetKey = selectionResetKey,
+                selectedPeriod = (selectedRange as? StatisticsRangeSelection.Predefined)?.period
             )
         }
     }
