@@ -3,18 +3,16 @@ package com.n0wa.gesundme.presentation.screens.main
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,12 +22,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.n0wa.gesundme.R
+import com.n0wa.gesundme.presentation.components.GesundMeCard
 import com.n0wa.gesundme.presentation.util.DateFormatter
 import com.n0wa.gesundme.presentation.util.WeightFormatter
 import com.n0wa.gesundme.presentation.viewmodel.MainViewModel
+import com.n0wa.gesundme.ui.theme.GesundMeSpacing
 
 @Composable
 fun MainScreen(
@@ -55,9 +57,10 @@ internal fun MainScreenContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(GesundMeSpacing.Medium)
+            .verticalScroll(rememberScrollState())
+            .testTag("home_screen"),
+        verticalArrangement = Arrangement.spacedBy(GesundMeSpacing.Medium)
     ) {
         if (uiState.isLoading && uiState.lastWeightEntry == null) {
             Box(
@@ -67,28 +70,27 @@ internal fun MainScreenContent(
                 CircularProgressIndicator()
             }
         } else {
-            // Last Weight Card
             LastWeightCard(
                 weightEntry = uiState.lastWeightEntry,
                 userSettings = uiState.userSettings
             )
 
-            // Recent Entries List (latest 5)
             RecentEntriesCard(
                 entries = uiState.recentEntries.take(5),
                 userSettings = uiState.userSettings,
                 onViewAllClick = onViewAllEntriesClick
             )
 
-            // Action Button
             Button(
                 onClick = onAddWeightClick,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                    .testTag("home_add_weight")
             ) {
-                Text("Add Weight")
+                Text(stringResource(R.string.add_weight))
             }
 
-            // Error Message
             uiState.errorMessage?.let { error ->
                 Text(
                     text = error,
@@ -105,43 +107,32 @@ private fun LastWeightCard(
     weightEntry: com.n0wa.gesundme.domain.model.WeightEntry?,
     userSettings: com.n0wa.gesundme.domain.model.UserSettings?
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
+    GesundMeCard {
+        Text(
+            text = stringResource(R.string.last_recorded_weight),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(GesundMeSpacing.Small))
+        if (weightEntry != null) {
             Text(
-                text = "Last Recorded Weight",
-                style = MaterialTheme.typography.titleMedium,
+                text = WeightFormatter.formatWeight(weightEntry.weightKg, userSettings),
+                style = MaterialTheme.typography.displayMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(GesundMeSpacing.ExtraSmall))
+            Text(
+                text = DateFormatter.formatDate(weightEntry.timestamp),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            if (weightEntry != null) {
-                val weight = WeightFormatter.formatWeight(weightEntry.weightKg, userSettings)
-                val date = DateFormatter.formatDate(weightEntry.timestamp)
-                Text(
-                    text = weight,
-                    style = MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = date,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Text(
-                    text = "No entries yet",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        } else {
+            Text(
+                text = stringResource(R.string.no_entries_yet),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -152,50 +143,44 @@ private fun RecentEntriesCard(
     userSettings: com.n0wa.gesundme.domain.model.UserSettings?,
     onViewAllClick: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
+    GesundMeCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Recent Entries",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (entries.isNotEmpty()) {
-                    TextButton(onClick = onViewAllClick) {
-                        Text("View All")
-                    }
+            Text(
+                text = stringResource(R.string.recent_entries),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (entries.isNotEmpty()) {
+                TextButton(
+                    onClick = onViewAllClick,
+                    modifier = Modifier.heightIn(min = GesundMeSpacing.MinTouchTarget)
+                ) {
+                    Text(stringResource(R.string.view_all))
                 }
             }
-            
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            if (entries.isEmpty()) {
-                Text(
-                    text = "No entries yet",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    entries.forEach { entry ->
-                        RecentEntryItem(
-                            entry = entry,
-                            userSettings = userSettings
-                        )
-                    }
+        }
+
+        Spacer(modifier = Modifier.height(GesundMeSpacing.Small))
+
+        if (entries.isEmpty()) {
+            Text(
+                text = stringResource(R.string.no_entries_yet),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(GesundMeSpacing.Small)
+            ) {
+                entries.forEach { entry ->
+                    RecentEntryItem(
+                        entry = entry,
+                        userSettings = userSettings
+                    )
                 }
             }
         }
@@ -219,9 +204,9 @@ private fun RecentEntryItem(
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(GesundMeSpacing.ExtraSmall / 2))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(GesundMeSpacing.Small)
             ) {
                 Text(
                     text = DateFormatter.formatDateShort(entry.timestamp),
@@ -237,6 +222,3 @@ private fun RecentEntryItem(
         }
     }
 }
-
-
-

@@ -1,66 +1,70 @@
 package com.n0wa.gesundme.presentation.components
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import java.util.Calendar
+import kotlinx.coroutines.flow.distinctUntilChanged
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+import kotlin.math.abs
 
-enum class DatePickerStep {
-    YEAR,
-    MONTH,
-    DAY
-}
+private val WheelItemHeight = 48.dp
+private const val WheelVisibleCount = 5
 
 @Composable
 fun DatePickerDialog(
     selectedDateMillis: Long,
     onDateSelected: (Long) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    today: LocalDate = LocalDate.now(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
+    locale: Locale = Locale.getDefault()
 ) {
-    val calendar = Calendar.getInstance().apply {
-        timeInMillis = selectedDateMillis
+    var selection by remember(selectedDateMillis, today, zoneId) {
+        mutableStateOf(DateWheelSelection.fromEpochMillis(selectedDateMillis, zoneId, today))
     }
-    val currentYear = Calendar.getInstance().get(Calendar.YEAR)
-    val currentMonth = Calendar.getInstance().get(Calendar.MONTH)
-    val currentDay = Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
-    
-    var selectedYear by remember { mutableIntStateOf(calendar.get(Calendar.YEAR)) }
-    var selectedMonth by remember { mutableIntStateOf(calendar.get(Calendar.MONTH)) }
-    var selectedDay by remember { mutableIntStateOf(calendar.get(Calendar.DAY_OF_MONTH)) }
-    var currentStep by remember { mutableStateOf(DatePickerStep.YEAR) }
-    
+    val canConfirm = !selection.isAfter(today)
+
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(16.dp)
+                .testTag("date_picker_dialog"),
             shape = RoundedCornerShape(16.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
@@ -70,297 +74,82 @@ fun DatePickerDialog(
                     .padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Header
                 Text(
-                    text = when (currentStep) {
-                        DatePickerStep.YEAR -> "Select Year"
-                        DatePickerStep.MONTH -> "Select Month"
-                        DatePickerStep.DAY -> "Select Day"
-                    },
+                    text = "Select Date",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
-                
-                // Content based on step
-                when (currentStep) {
-                    DatePickerStep.YEAR -> {
-                        YearSelector(
-                            selectedYear = selectedYear,
-                            currentYear = currentYear,
-                            onYearSelected = { year ->
-                                selectedYear = year
-                                currentStep = DatePickerStep.MONTH
-                            }
-                        )
-                    }
-                    DatePickerStep.MONTH -> {
-                        MonthSelector(
-                            selectedMonth = selectedMonth,
-                            selectedYear = selectedYear,
-                            currentYear = currentYear,
-                            currentMonth = currentMonth,
-                            onMonthSelected = { month ->
-                                selectedMonth = month
-                                currentStep = DatePickerStep.DAY
-                            },
-                            onBack = { currentStep = DatePickerStep.YEAR }
-                        )
-                    }
-                    DatePickerStep.DAY -> {
-                        DaySelector(
-                            selectedDay = selectedDay,
-                            selectedMonth = selectedMonth,
-                            selectedYear = selectedYear,
-                            currentYear = currentYear,
-                            currentMonth = currentMonth,
-                            currentDay = currentDay,
-                            onDaySelected = { day ->
-                                selectedDay = day
-                                val finalCalendar = Calendar.getInstance().apply {
-                                    set(selectedYear, selectedMonth, selectedDay, 0, 0, 0)
-                                    set(Calendar.MILLISECOND, 0)
-                                }
-                                onDateSelected(finalCalendar.timeInMillis)
-                                onDismiss()
-                            },
-                            onBack = { currentStep = DatePickerStep.MONTH }
-                        )
-                    }
-                }
-                
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Cancel button
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Cancel")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun YearSelector(
-    selectedYear: Int,
-    currentYear: Int,
-    onYearSelected: (Int) -> Unit
-) {
-    // Show years from current year going back 100 years
-    val years = (currentYear downTo currentYear - 100).toList()
-    
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(300.dp)
-    ) {
-        items(years) { year ->
-            YearItem(
-                year = year,
-                isSelected = year == selectedYear,
-                onClick = { onYearSelected(year) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun YearItem(
-    year: Int,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = year.toString(),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-        )
-    }
-}
-
-@Composable
-private fun MonthSelector(
-    selectedMonth: Int,
-    selectedYear: Int,
-    currentYear: Int,
-    currentMonth: Int,
-    onMonthSelected: (Int) -> Unit,
-    onBack: () -> Unit
-) {
-    Column {
-        // Back button
-        TextButton(onClick = onBack) {
-            Text("← Back")
-        }
-        
-        val monthNames = listOf(
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        )
-        
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(300.dp)
-        ) {
-            items(monthNames.size) { monthIndex ->
-                // Allow past months and current month
-                val isPastMonth = selectedYear < currentYear || 
-                    (selectedYear == currentYear && monthIndex <= currentMonth)
-                
-                MonthItem(
-                    monthName = monthNames[monthIndex],
-                    monthIndex = monthIndex,
-                    isSelected = monthIndex == selectedMonth,
-                    isEnabled = isPastMonth,
-                    onClick = { if (isPastMonth) onMonthSelected(monthIndex) }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MonthItem(
-    monthName: String,
-    monthIndex: Int,
-    isSelected: Boolean,
-    isEnabled: Boolean,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(enabled = isEnabled, onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = monthName,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = when {
-                isSelected -> MaterialTheme.colorScheme.primary
-                !isEnabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                else -> MaterialTheme.colorScheme.onSurface
-            }
-        )
-    }
-}
-
-@Composable
-private fun DaySelector(
-    selectedDay: Int,
-    selectedMonth: Int,
-    selectedYear: Int,
-    currentYear: Int,
-    currentMonth: Int,
-    currentDay: Int,
-    onDaySelected: (Int) -> Unit,
-    onBack: () -> Unit
-) {
-    Column {
-        // Back button
-        TextButton(onClick = onBack) {
-            Text("← Back")
-        }
-        
-        val calendar = Calendar.getInstance().apply {
-            set(selectedYear, selectedMonth, 1)
-        }
-        val daysInMonth = calendar.getActualMaximum(Calendar.DAY_OF_MONTH)
-        val days = (1..daysInMonth).toList()
-        
-        val isCurrentMonth = selectedYear == currentYear && selectedMonth == currentMonth
-        val isPastMonth = selectedYear < currentYear || 
-            (selectedYear == currentYear && selectedMonth < currentMonth)
-        
-        // Calendar grid
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(300.dp)
-        ) {
-            // Day headers
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat").forEach { dayName ->
-                    Text(
-                        text = dayName,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.weight(1f),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    DateWheelColumn(
+                        label = "Day",
+                        values = (1..selection.daysInMonth()).map { it.toString() },
+                        selectedIndex = selection.day - 1,
+                        enabled = true,
+                        canGoPrevious = selection.day > 1,
+                        canGoNext = selection.toLocalDate().isBefore(today) &&
+                            selection.day < selection.daysInMonth(),
+                        testTag = "date_wheel_day",
+                        onSelectedIndexChange = { index ->
+                            selection = selection.withDay(index + 1, today)
+                        },
+                        modifier = Modifier.weight(0.8f)
+                    )
+                    DateWheelColumn(
+                        label = "Month",
+                        values = (1..12).map { DateWheelSelection.monthLabel(it, locale) },
+                        selectedIndex = selection.month - 1,
+                        enabled = true,
+                        canGoPrevious = selection.month > 1,
+                        canGoNext = selection.year < today.year || selection.month < today.monthValue,
+                        testTag = "date_wheel_month",
+                        onSelectedIndexChange = { index ->
+                            selection = selection.withMonth(index + 1, today)
+                        },
+                        modifier = Modifier.weight(1.4f)
+                    )
+                    DateWheelColumn(
+                        label = "Year",
+                        values = ((today.year - 100)..today.year).map { it.toString() },
+                        selectedIndex = selection.year - (today.year - 100),
+                        enabled = true,
+                        canGoPrevious = selection.year > today.year - 100,
+                        canGoNext = selection.year < today.year,
+                        testTag = "date_wheel_year",
+                        onSelectedIndexChange = { index ->
+                            selection = selection.withYear(today.year - 100 + index, today)
+                        },
+                        modifier = Modifier.weight(1f)
                     )
                 }
-            }
-            
-            Spacer(modifier = Modifier.height(8.dp))
-            
-            // Days grid
-            val firstDayOfWeek = calendar.get(Calendar.DAY_OF_WEEK) - 1 // 0 = Sunday
-            val rows = (daysInMonth + firstDayOfWeek + 6) / 7
-            
-            Column {
-                repeat(rows) { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("date_picker_cancel")
                     ) {
-                        repeat(7) { col ->
-                            val dayIndex = row * 7 + col - firstDayOfWeek
-                            val day = if (dayIndex >= 0 && dayIndex < daysInMonth) dayIndex + 1 else null
-                            
-                            // Determine if day is in the past
-                            val isPastDay = when {
-                                day == null -> false
-                                isPastMonth -> true // All days in past months are past
-                                isCurrentMonth -> day <= currentDay // Only days up to today in current month
-                                else -> false // Future months (shouldn't happen due to month filtering)
+                        Text("Cancel")
+                    }
+                    TextButton(
+                        onClick = {
+                            if (canConfirm) {
+                                onDateSelected(selection.toStartOfDayMillis(zoneId))
+                                onDismiss()
                             }
-                            
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(40.dp)
-                                    .padding(2.dp)
-                                    .then(
-                                        if (day != null && isPastDay) {
-                                            Modifier.clickable {
-                                                onDaySelected(day)
-                                            }
-                                        } else {
-                                            Modifier
-                                        }
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (day != null) {
-                                    Text(
-                                        text = day.toString(),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (day == selectedDay) FontWeight.Bold else FontWeight.Normal,
-                                        color = when {
-                                            day == selectedDay -> MaterialTheme.colorScheme.primary
-                                            !isPastDay -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                            else -> MaterialTheme.colorScheme.onSurface
-                                        }
-                                    )
-                                }
-                            }
-                        }
+                        },
+                        enabled = canConfirm,
+                        modifier = Modifier.testTag("date_picker_confirm")
+                    ) {
+                        Text("Confirm")
                     }
                 }
             }
@@ -368,3 +157,132 @@ private fun DaySelector(
     }
 }
 
+@Composable
+private fun DateWheelColumn(
+    label: String,
+    values: List<String>,
+    selectedIndex: Int,
+    enabled: Boolean,
+    canGoPrevious: Boolean,
+    canGoNext: Boolean,
+    testTag: String,
+    onSelectedIndexChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val safeIndex = selectedIndex.coerceIn(0, (values.size - 1).coerceAtLeast(0))
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = safeIndex)
+    val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+
+    LaunchedEffect(safeIndex, values.size) {
+        if (values.isNotEmpty()) {
+            listState.scrollToItem(safeIndex)
+        }
+    }
+
+    LaunchedEffect(listState, values) {
+        snapshotFlow { listState.isScrollInProgress to centeredIndex(listState) }
+            .distinctUntilChanged()
+            .collect { (scrolling, centered) ->
+                if (!scrolling && centered in values.indices && centered != safeIndex) {
+                    onSelectedIndexChange(centered)
+                }
+            }
+    }
+
+    Column(
+        modifier = modifier.testTag(testTag),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        TextButton(
+            onClick = { onSelectedIndexChange((safeIndex - 1).coerceAtLeast(0)) },
+            enabled = enabled && canGoPrevious,
+            modifier = Modifier
+                .testTag("${testTag}_previous")
+                .semantics { contentDescription = "Previous $label" }
+        ) {
+            Text("▲")
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(WheelItemHeight * WheelVisibleCount),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(WheelItemHeight)
+                    .background(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(8.dp)
+                    )
+            )
+            LazyColumn(
+                state = listState,
+                flingBehavior = flingBehavior,
+                contentPadding = PaddingValues(vertical = WheelItemHeight * 2),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(WheelItemHeight * WheelVisibleCount)
+                    .semantics { contentDescription = "$label wheel" }
+            ) {
+                itemsIndexed(values) { index, value ->
+                    val selected = index == safeIndex
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(WheelItemHeight),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = value,
+                            textAlign = TextAlign.Center,
+                            style = if (selected) {
+                                MaterialTheme.typography.titleMedium
+                            } else {
+                                MaterialTheme.typography.bodyLarge
+                            },
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier
+                                .alpha(if (selected) 1f else 0.55f)
+                                .then(
+                                    if (selected) {
+                                        Modifier.testTag("${testTag}_value")
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                        )
+                    }
+                }
+            }
+        }
+        TextButton(
+            onClick = { onSelectedIndexChange((safeIndex + 1).coerceAtMost(values.lastIndex)) },
+            enabled = enabled && canGoNext,
+            modifier = Modifier
+                .testTag("${testTag}_next")
+                .semantics { contentDescription = "Next $label" }
+        ) {
+            Text("▼")
+        }
+    }
+}
+
+private fun centeredIndex(listState: androidx.compose.foundation.lazy.LazyListState): Int {
+    val layoutInfo = listState.layoutInfo
+    val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+    return layoutInfo.visibleItemsInfo.minByOrNull { item ->
+        abs((item.offset + item.size / 2) - viewportCenter)
+    }?.index ?: listState.firstVisibleItemIndex
+}

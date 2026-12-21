@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +19,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +36,8 @@ import com.n0wa.gesundme.domain.model.TimePeriod
 import com.n0wa.gesundme.presentation.components.WeightChart
 import com.n0wa.gesundme.presentation.util.WeightFormatter
 import com.n0wa.gesundme.presentation.viewmodel.StatisticsViewModel
+import com.n0wa.gesundme.ui.theme.GesundMeElevation
+import com.n0wa.gesundme.ui.theme.GesundMeSpacing
 import java.time.LocalDate
 
 @Composable
@@ -61,9 +65,10 @@ fun StatisticsScreenContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(GesundMeSpacing.Medium)
+            .verticalScroll(rememberScrollState())
+            .testTag("statistics_screen"),
+        verticalArrangement = Arrangement.spacedBy(GesundMeSpacing.Medium)
     ) {
         PeriodSelector(
             selectedRange = uiState.selectedRange,
@@ -152,13 +157,13 @@ private fun PeriodSelector(
         Text(
             text = "Period",
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(bottom = 8.dp)
+            modifier = Modifier.padding(bottom = GesundMeSpacing.Small)
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(GesundMeSpacing.Small)
         ) {
             TimePeriod.values().forEach { period ->
                 FilterChip(
@@ -171,7 +176,9 @@ private fun PeriodSelector(
                             maxLines = 1
                         )
                     },
-                    modifier = Modifier.testTag(period.testTag)
+                    modifier = Modifier
+                        .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                        .testTag(period.testTag)
                 )
             }
             FilterChip(
@@ -184,7 +191,9 @@ private fun PeriodSelector(
                         maxLines = 1
                     )
                 },
-                modifier = Modifier.testTag("statistics_period_custom")
+                modifier = Modifier
+                    .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                    .testTag("statistics_period_custom")
             )
         }
     }
@@ -195,56 +204,97 @@ private fun StatisticsCards(
     statistics: com.n0wa.gesundme.domain.model.WeightStatistics,
     userSettings: com.n0wa.gesundme.domain.model.UserSettings?
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 400.dp
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(GesundMeSpacing.Small)
         ) {
-            StatisticCard(
-                title = "Min",
-                value = formatOptionalWeight(statistics.minWeight, userSettings),
-                modifier = Modifier.weight(1f)
+            StatisticPair(
+                stacked = stacked,
+                firstTitle = "Min",
+                firstValue = formatOptionalWeight(statistics.minWeight, userSettings),
+                firstTag = "statistics_card_min",
+                secondTitle = "Max",
+                secondValue = formatOptionalWeight(statistics.maxWeight, userSettings),
+                secondTag = "statistics_card_max"
             )
-            StatisticCard(
-                title = "Max",
-                value = formatOptionalWeight(statistics.maxWeight, userSettings),
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            StatisticCard(
-                title = "Average",
-                value = formatOptionalWeight(statistics.averageWeight, userSettings),
-                modifier = Modifier.weight(1f)
-            )
-            StatisticCard(
-                title = "BMI",
-                value = statistics.bmi?.let {
+            StatisticPair(
+                stacked = stacked,
+                firstTitle = "Average",
+                firstValue = formatOptionalWeight(statistics.averageWeight, userSettings),
+                firstTag = "statistics_card_average",
+                secondTitle = "BMI",
+                secondValue = statistics.bmi?.let {
                     String.format(java.util.Locale.getDefault(), "%.1f", it)
                 } ?: "N/A",
-                modifier = Modifier.weight(1f)
+                secondTag = "statistics_card_bmi"
+            )
+            StatisticCard(
+                title = "Change vs Previous Period",
+                value = statistics.weightChange?.let {
+                    WeightFormatter.formatWeightChange(it, userSettings)
+                } ?: "N/A",
+                modifier = Modifier.fillMaxWidth()
+            )
+            StatisticCard(
+                title = "Total Change",
+                value = statistics.totalChange?.let {
+                    WeightFormatter.formatWeightChange(it, userSettings)
+                } ?: "N/A",
+                modifier = Modifier.fillMaxWidth()
             )
         }
-        StatisticCard(
-            title = "Change vs Previous Period",
-            value = statistics.weightChange?.let {
-                WeightFormatter.formatWeightChange(it, userSettings)
-            } ?: "N/A",
-            modifier = Modifier.fillMaxWidth()
-        )
-        StatisticCard(
-            title = "Total Change",
-            value = statistics.totalChange?.let {
-                WeightFormatter.formatWeightChange(it, userSettings)
-            } ?: "N/A",
-            modifier = Modifier.fillMaxWidth()
-        )
+    }
+}
+
+@Composable
+private fun StatisticPair(
+    stacked: Boolean,
+    firstTitle: String,
+    firstValue: String,
+    firstTag: String,
+    secondTitle: String,
+    secondValue: String,
+    secondTag: String
+) {
+    if (stacked) {
+        Column(verticalArrangement = Arrangement.spacedBy(GesundMeSpacing.Small)) {
+            StatisticCard(
+                title = firstTitle,
+                value = firstValue,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(firstTag)
+            )
+            StatisticCard(
+                title = secondTitle,
+                value = secondValue,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag(secondTag)
+            )
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(GesundMeSpacing.Small)
+        ) {
+            StatisticCard(
+                title = firstTitle,
+                value = firstValue,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag(firstTag)
+            )
+            StatisticCard(
+                title = secondTitle,
+                value = secondValue,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag(secondTag)
+            )
+        }
     }
 }
 
@@ -256,19 +306,21 @@ private fun StatisticCard(
 ) {
     Card(
         modifier = modifier,
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        shape = MaterialTheme.shapes.small,
+        elevation = CardDefaults.cardElevation(defaultElevation = GesundMeElevation.Card),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(GesundMeSpacing.Medium)
         ) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(GesundMeSpacing.ExtraSmall))
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineMedium,
@@ -291,13 +343,15 @@ private fun ChartCard(
         modifier = Modifier
             .fillMaxWidth()
             .height(300.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        shape = MaterialTheme.shapes.small,
+        elevation = CardDefaults.cardElevation(defaultElevation = GesundMeElevation.Card),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         if (entries.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp),
+                    .padding(GesundMeSpacing.Medium),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
