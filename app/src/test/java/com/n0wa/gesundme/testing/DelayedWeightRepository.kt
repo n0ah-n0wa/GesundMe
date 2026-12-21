@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class DelayedWeightRepository(
     private val delegate: FakeWeightRepository,
-    private val delayMillisForRange: (start: Long, end: Long) -> Long = { _, _ -> 0L }
+    private val delayMillisForRange: (start: Long, end: Long) -> Long = { _, _ -> 0L },
 ) : WeightRepository {
 
     private val activeQueries = ConcurrentHashMap<Pair<Long, Long>, AtomicInteger>()
@@ -26,17 +26,11 @@ class DelayedWeightRepository(
     val activeQueryCount: Int
         get() = activeQueries.values.sumOf { it.get() }
 
-    fun startedCount(start: Long, end: Long): Int {
-        return startedQueries[start to end]?.get() ?: 0
-    }
+    fun startedCount(start: Long, end: Long): Int = startedQueries[start to end]?.get() ?: 0
 
-    fun cancelledCount(start: Long, end: Long): Int {
-        return cancelledQueries[start to end]?.get() ?: 0
-    }
+    fun cancelledCount(start: Long, end: Long): Int = cancelledQueries[start to end]?.get() ?: 0
 
-    fun activeCount(start: Long, end: Long): Int {
-        return activeQueries[start to end]?.get() ?: 0
-    }
+    fun activeCount(start: Long, end: Long): Int = activeQueries[start to end]?.get() ?: 0
 
     override suspend fun add(entry: WeightEntry) = delegate.add(entry)
 
@@ -48,9 +42,8 @@ class DelayedWeightRepository(
 
     override suspend fun getById(id: Long): WeightEntry? = delegate.getById(id)
 
-    override suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean {
-        return delegate.existsInRange(startInclusive, endExclusive)
-    }
+    override suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean =
+        delegate.existsInRange(startInclusive, endExclusive)
 
     override fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntry>> {
         val key = start to end

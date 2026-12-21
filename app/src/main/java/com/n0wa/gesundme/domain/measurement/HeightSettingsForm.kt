@@ -15,7 +15,7 @@ data class HeightSettingsForm(
     val heightEditedInCurrentSystem: Boolean,
     val metricInput: String,
     val feetInput: String,
-    val inchesInput: String
+    val inchesInput: String,
 ) {
     fun switchSystem(system: MeasurementSystem): HeightSettingsForm {
         if (system == measurementSystem) return this
@@ -26,39 +26,31 @@ data class HeightSettingsForm(
         }
         return fromCanonical(
             heightCm = resolvedCanonical,
-            system = system
+            system = system,
         )
     }
 
-    fun updateMetricInput(raw: String): HeightSettingsForm {
-        return copy(
-            heightEditedInCurrentSystem = true,
-            metricInput = raw.filter { it.isDigit() }
-        )
-    }
+    fun updateMetricInput(raw: String): HeightSettingsForm = copy(
+        heightEditedInCurrentSystem = true,
+        metricInput = raw.filter { it.isDigit() },
+    )
 
-    fun updateFeetInput(raw: String): HeightSettingsForm {
-        return copy(
-            heightEditedInCurrentSystem = true,
-            feetInput = raw
-        )
-    }
+    fun updateFeetInput(raw: String): HeightSettingsForm = copy(
+        heightEditedInCurrentSystem = true,
+        feetInput = raw,
+    )
 
-    fun updateInchesInput(raw: String): HeightSettingsForm {
-        return copy(
-            heightEditedInCurrentSystem = true,
-            inchesInput = raw
-        )
-    }
+    fun updateInchesInput(raw: String): HeightSettingsForm = copy(
+        heightEditedInCurrentSystem = true,
+        inchesInput = raw,
+    )
 
     fun liveErrorMessage(): String? {
         if (!heightEditedInCurrentSystem) return null
         return validationError(requireCompleteInput = false)
     }
 
-    fun isSaveEnabled(): Boolean {
-        return canonicalHeightForSave() != null
-    }
+    fun isSaveEnabled(): Boolean = canonicalHeightForSave() != null
 
     fun canonicalHeightForSave(): Int? {
         if (!heightEditedInCurrentSystem) {
@@ -79,11 +71,9 @@ data class HeightSettingsForm(
         }
     }
 
-    private fun validationError(requireCompleteInput: Boolean): String? {
-        return when (measurementSystem) {
-            MeasurementSystem.METRIC -> metricValidationError(requireCompleteInput)
-            MeasurementSystem.IMPERIAL -> imperialValidationError(requireCompleteInput)
-        }
+    private fun validationError(requireCompleteInput: Boolean): String? = when (measurementSystem) {
+        MeasurementSystem.METRIC -> metricValidationError(requireCompleteInput)
+        MeasurementSystem.IMPERIAL -> imperialValidationError(requireCompleteInput)
     }
 
     private fun metricValidationError(requireCompleteInput: Boolean): String? {
@@ -117,10 +107,7 @@ data class HeightSettingsForm(
         const val IMPERIAL_RANGE_ERROR = "Converted height must be between 1 and 300 cm"
         const val IMPERIAL_SAVE_ERROR = "Please enter a valid height in feet and inches"
 
-        fun fromCanonical(
-            heightCm: Int,
-            system: MeasurementSystem
-        ): HeightSettingsForm {
+        fun fromCanonical(heightCm: Int, system: MeasurementSystem): HeightSettingsForm {
             val imperial = MeasurementConversions.centimetresToFeetAndInches(heightCm)
             return HeightSettingsForm(
                 measurementSystem = system,
@@ -131,9 +118,9 @@ data class HeightSettingsForm(
                 inchesInput = imperial?.let {
                     MeasurementInput.formatDecimalForLocale(
                         value = it.inches,
-                        fractionDigits = MeasurementConversions.DISPLAY_FRACTION_DIGITS
+                        fractionDigits = MeasurementConversions.DISPLAY_FRACTION_DIGITS,
                     )
-                }.orEmpty()
+                }.orEmpty(),
             )
         }
 

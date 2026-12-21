@@ -6,6 +6,5 @@ enum class TimePeriod {
     MONTH,
     SIX_MONTHS,
     YEAR,
-    MAX
+    MAX,
 }
-

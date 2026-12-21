@@ -1,8 +1,8 @@
 package com.n0wa.gesundme.domain.usecase
 
+import app.cash.turbine.test
 import com.n0wa.gesundme.domain.model.WeightEntry
 import com.n0wa.gesundme.domain.repository.WeightRepository
-import app.cash.turbine.test
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -30,7 +30,7 @@ class GetWeightsForPeriodUseCaseTest {
         val endTime = 2000L
         val entries = listOf(
             WeightEntry(1L, 1500L, 70.5f),
-            WeightEntry(2L, 1800L, 71.0f)
+            WeightEntry(2L, 1800L, 71.0f),
         )
         whenever(repository.getByPeriod(startTime, endTime)).thenReturn(flowOf(entries))
 
@@ -70,7 +70,7 @@ class GetWeightsForPeriodUseCaseTest {
         val entries1 = listOf(WeightEntry(1L, 1500L, 70.5f))
         val entries2 = listOf(
             WeightEntry(1L, 1500L, 70.5f),
-            WeightEntry(2L, 1800L, 71.0f)
+            WeightEntry(2L, 1800L, 71.0f),
         )
         whenever(repository.getByPeriod(startTime, endTime))
             .thenReturn(flowOf(entries1, entries2))
@@ -86,4 +86,3 @@ class GetWeightsForPeriodUseCaseTest {
         }
     }
 }
-

@@ -89,7 +89,7 @@ object MeasurementConversions {
         val totalInches = centimetresToInches(heightCm.toDouble()) ?: return null
         return normalizeImperialHeight(
             feet = 0,
-            inches = totalInches
+            inches = totalInches,
         )
     }
 
@@ -120,12 +120,7 @@ object MeasurementConversions {
         return ImperialHeight(feet = normalizedFeet, inches = normalizedInches)
     }
 
-    fun isFinitePositive(value: Double): Boolean {
-        return value.isFinite() && value > 0.0
-    }
+    fun isFinitePositive(value: Double): Boolean = value.isFinite() && value > 0.0
 }
 
-data class ImperialHeight(
-    val feet: Int,
-    val inches: Double
-)
+data class ImperialHeight(val feet: Int, val inches: Double)

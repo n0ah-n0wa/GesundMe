@@ -12,9 +12,7 @@ import kotlinx.coroutines.flow.update
  * In-memory [WeightRepository] for unit tests.
  * Entries keep canonical kilograms and epoch-millis timestamps unchanged.
  */
-class FakeWeightRepository(
-    initialEntries: List<WeightEntry> = emptyList()
-) : WeightRepository {
+class FakeWeightRepository(initialEntries: List<WeightEntry> = emptyList()) : WeightRepository {
 
     private val entries = MutableStateFlow(initialEntries.sortedByDescending { it.timestamp })
     private var nextId: Long = (initialEntries.maxOfOrNull { it.id } ?: 0L) + 1L
@@ -56,18 +54,14 @@ class FakeWeightRepository(
 
     override fun getAll(): Flow<List<WeightEntry>> = entries
 
-    override fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntry>> {
-        return entries.map { current ->
-            current.filter { it.timestamp >= start && it.timestamp < end }
-        }
+    override fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntry>> = entries.map { current ->
+        current.filter { it.timestamp >= start && it.timestamp < end }
     }
 
-    override suspend fun getById(id: Long): WeightEntry? {
-        return entries.value.firstOrNull { it.id == id }
-    }
+    override suspend fun getById(id: Long): WeightEntry? = entries.value.firstOrNull { it.id == id }
 
-    override suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean {
-        return entries.value.any { it.timestamp >= startInclusive && it.timestamp < endExclusive }
+    override suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean = entries.value.any {
+        it.timestamp >= startInclusive && it.timestamp < endExclusive
     }
 
     fun snapshot(): List<WeightEntry> = entries.value

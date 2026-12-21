@@ -13,7 +13,7 @@ class FakeWeightRepositoryTest {
         val entry = TestData.weightEntry(
             id = 0L,
             timestamp = TestTime.FIXED_EPOCH_MILLIS,
-            weightKg = 81.4f
+            weightKg = 81.4f,
         )
 
         repository.add(entry)

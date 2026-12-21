@@ -28,7 +28,7 @@ class WeightRepositoryImplTest {
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
-            GesundMeDatabase::class.java
+            GesundMeDatabase::class.java,
         )
             .allowMainThreadQueries()
             .build()
@@ -46,8 +46,8 @@ class WeightRepositoryImplTest {
             WeightEntry(
                 id = 0L,
                 timestamp = 1_500L,
-                weightKg = 81.4f
-            )
+                weightKg = 81.4f,
+            ),
         )
         val inserted = repository.getAll().first().single()
 

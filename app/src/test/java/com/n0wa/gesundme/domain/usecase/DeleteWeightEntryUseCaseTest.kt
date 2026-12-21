@@ -47,4 +47,3 @@ class DeleteWeightEntryUseCaseTest {
         verify(repository).delete(entryId2)
     }
 }
-

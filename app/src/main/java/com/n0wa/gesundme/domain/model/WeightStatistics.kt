@@ -16,5 +16,5 @@ data class WeightStatistics(
     val averageWeight: Float?,
     val bmi: Float?,
     val weightChange: Float?,
-    val totalChange: Float?
+    val totalChange: Float?,
 )

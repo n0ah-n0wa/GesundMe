@@ -48,7 +48,7 @@ class CalculateStatisticsUseCaseTest {
         val entries = listOf(
             WeightEntry(1L, 1000L, 70.0f),
             WeightEntry(2L, 2000L, 75.0f),
-            WeightEntry(3L, 3000L, 72.5f)
+            WeightEntry(3L, 3000L, 72.5f),
         )
 
         val result = useCase(entries, UserSettings(WeightUnit.KG, 170))
@@ -63,7 +63,7 @@ class CalculateStatisticsUseCaseTest {
         val entries = listOf(
             WeightEntry(1L, 1000L, 70.0f),
             WeightEntry(2L, 2000L, 75.0f),
-            WeightEntry(3L, 3000L, 80.0f)
+            WeightEntry(3L, 3000L, 80.0f),
         )
 
         val result = useCase(entries, UserSettings(WeightUnit.KG, 170))
@@ -76,12 +76,12 @@ class CalculateStatisticsUseCaseTest {
     fun `imperial display settings do not convert canonical kilogram statistics`() {
         val entries = listOf(
             WeightEntry(1L, 1000L, 70.0f),
-            WeightEntry(2L, 2000L, 80.0f)
+            WeightEntry(2L, 2000L, 80.0f),
         )
         val imperial = UserSettings(
             WeightUnit.LBS,
             170,
-            measurementSystem = MeasurementSystem.IMPERIAL
+            measurementSystem = MeasurementSystem.IMPERIAL,
         )
 
         val result = useCase(entries, imperial)
@@ -119,11 +119,11 @@ class CalculateStatisticsUseCaseTest {
     fun `weightChange is current average minus previous average`() {
         val entries = listOf(
             WeightEntry(1L, 1000L, 70.0f),
-            WeightEntry(2L, 2000L, 72.0f)
+            WeightEntry(2L, 2000L, 72.0f),
         )
         val previousEntries = listOf(
             WeightEntry(3L, 500L, 68.0f),
-            WeightEntry(4L, 600L, 69.0f)
+            WeightEntry(4L, 600L, 69.0f),
         )
 
         val result = useCase(entries, UserSettings(WeightUnit.KG, 170), previousEntries)
@@ -145,7 +145,7 @@ class CalculateStatisticsUseCaseTest {
         val entries = listOf(
             WeightEntry(1L, 1000L, 70.0f),
             WeightEntry(2L, 2000L, 72.0f),
-            WeightEntry(3L, 3000L, 75.0f)
+            WeightEntry(3L, 3000L, 75.0f),
         )
 
         val result = useCase(entries, UserSettings(WeightUnit.KG, 170))
@@ -158,7 +158,7 @@ class CalculateStatisticsUseCaseTest {
         val entries = listOf(
             WeightEntry(3L, 3000L, 75.0f),
             WeightEntry(1L, 1000L, 70.0f),
-            WeightEntry(2L, 2000L, 72.0f)
+            WeightEntry(2L, 2000L, 72.0f),
         )
 
         val result = useCase(entries, UserSettings(WeightUnit.KG, 170))
@@ -173,7 +173,7 @@ class CalculateStatisticsUseCaseTest {
         val evening = 2_000L
         val entries = listOf(
             WeightEntry(2L, evening, 73.0f),
-            WeightEntry(1L, morning, 71.0f)
+            WeightEntry(1L, morning, 71.0f),
         )
 
         val result = useCase(entries, UserSettings(WeightUnit.KG, 170))
@@ -187,7 +187,7 @@ class CalculateStatisticsUseCaseTest {
         val timestamp = 5_000L
         val entries = listOf(
             WeightEntry(2L, timestamp, 80.0f),
-            WeightEntry(1L, timestamp, 70.0f)
+            WeightEntry(1L, timestamp, 70.0f),
         )
 
         val result = useCase(entries, UserSettings(WeightUnit.KG, 170))
@@ -202,7 +202,7 @@ class CalculateStatisticsUseCaseTest {
     fun `identical weights still produce a zero totalChange when two entries exist`() {
         val entries = listOf(
             WeightEntry(1L, 1000L, 70.0f),
-            WeightEntry(2L, 2000L, 70.0f)
+            WeightEntry(2L, 2000L, 70.0f),
         )
 
         val result = useCase(entries, UserSettings(WeightUnit.KG, 170))

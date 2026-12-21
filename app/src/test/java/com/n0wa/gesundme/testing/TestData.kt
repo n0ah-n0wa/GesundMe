@@ -14,17 +14,12 @@ object TestData {
     const val DEFAULT_HEIGHT_CM: Int = 170
     const val SAMPLE_WEIGHT_KG: Float = 70.0f
 
-    fun weightEntry(
-        id: Long = 1L,
-        timestamp: Long = TestTime.FIXED_EPOCH_MILLIS,
-        weightKg: Float = SAMPLE_WEIGHT_KG
-    ): WeightEntry {
-        return WeightEntry(
+    fun weightEntry(id: Long = 1L, timestamp: Long = TestTime.FIXED_EPOCH_MILLIS, weightKg: Float = SAMPLE_WEIGHT_KG): WeightEntry =
+        WeightEntry(
             id = id,
             timestamp = timestamp,
-            weightKg = weightKg
+            weightKg = weightKg,
         )
-    }
 
     fun userSettings(
         weightUnit: WeightUnit = WeightUnit.KG,
@@ -33,16 +28,14 @@ object TestData {
         reminderHour: Int = 9,
         reminderMinute: Int = 0,
         privacyEnabled: Boolean = false,
-        measurementSystem: MeasurementSystem = weightUnit.toMeasurementSystem()
-    ): UserSettings {
-        return UserSettings(
-            weightUnit = weightUnit,
-            heightCm = heightCm,
-            reminderEnabled = reminderEnabled,
-            reminderHour = reminderHour,
-            reminderMinute = reminderMinute,
-            privacyEnabled = privacyEnabled,
-            measurementSystem = measurementSystem
-        )
-    }
+        measurementSystem: MeasurementSystem = weightUnit.toMeasurementSystem(),
+    ): UserSettings = UserSettings(
+        weightUnit = weightUnit,
+        heightCm = heightCm,
+        reminderEnabled = reminderEnabled,
+        reminderHour = reminderHour,
+        reminderMinute = reminderMinute,
+        privacyEnabled = privacyEnabled,
+        measurementSystem = measurementSystem,
+    )
 }
