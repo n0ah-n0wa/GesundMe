@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -59,6 +60,8 @@ import com.n0wa.gesundme.presentation.util.BiometricAuthHelper
 import com.n0wa.gesundme.presentation.util.WeightFormatter
 import com.n0wa.gesundme.presentation.util.PermissionHelper
 import com.n0wa.gesundme.presentation.viewmodel.SettingsViewModel
+import com.n0wa.gesundme.ui.theme.GesundMeElevation
+import com.n0wa.gesundme.ui.theme.GesundMeSpacing
 
 @Composable
 fun SettingsScreen(
@@ -232,9 +235,10 @@ fun SettingsScreenContent(
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(GesundMeSpacing.Medium)
+            .verticalScroll(rememberScrollState())
+            .testTag("settings_screen"),
+        verticalArrangement = Arrangement.spacedBy(GesundMeSpacing.Medium)
     ) {
         if (uiState.isLoading && uiState.measurementSystem == MeasurementSystem.METRIC && uiState.heightCm == 170) {
             Box(
@@ -279,7 +283,9 @@ fun SettingsScreenContent(
             // Save Button
             Button(
                 onClick = onSaveClick,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = GesundMeSpacing.MinTouchTarget),
                 enabled = uiState.isSaveEnabled && !uiState.isLoading
             ) {
                 if (uiState.isLoading) {
@@ -329,12 +335,13 @@ private fun MeasurementSystemCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        shape = MaterialTheme.shapes.small,
+        elevation = CardDefaults.cardElevation(defaultElevation = GesundMeElevation.Card)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(GesundMeSpacing.Medium)
         ) {
             Text(
                 text = "Measurement System",
@@ -357,7 +364,8 @@ private fun MeasurementSystemCard(
                             onValueChange = { onSystemSelected(system) },
                             role = Role.RadioButton
                         )
-                        .padding(vertical = 8.dp)
+                        .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                        .padding(vertical = GesundMeSpacing.Small)
                         .testTag("measurement_system_${system.name.lowercase()}"),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -389,12 +397,13 @@ private fun HeightInputCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        shape = MaterialTheme.shapes.small,
+        elevation = CardDefaults.cardElevation(defaultElevation = GesundMeElevation.Card)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(GesundMeSpacing.Medium)
         ) {
             Text(
                 text = "Height",
@@ -490,12 +499,13 @@ private fun PrivacyCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        shape = MaterialTheme.shapes.small,
+        elevation = CardDefaults.cardElevation(defaultElevation = GesundMeElevation.Card)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(GesundMeSpacing.Medium)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -536,12 +546,13 @@ private fun ReminderCard(
     
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        shape = MaterialTheme.shapes.small,
+        elevation = CardDefaults.cardElevation(defaultElevation = GesundMeElevation.Card)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(GesundMeSpacing.Medium)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

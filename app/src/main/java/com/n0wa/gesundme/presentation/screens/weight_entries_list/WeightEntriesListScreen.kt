@@ -32,12 +32,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.n0wa.gesundme.presentation.util.DateFormatter
 import com.n0wa.gesundme.presentation.util.WeightFormatter
 import com.n0wa.gesundme.presentation.viewmodel.WeightEntriesListViewModel
+import com.n0wa.gesundme.ui.theme.GesundMeElevation
+import com.n0wa.gesundme.ui.theme.GesundMeSpacing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,7 +86,7 @@ fun WeightEntriesListScreen(
 }
 
 @Composable
-private fun WeightEntriesListScreenContent(
+internal fun WeightEntriesListScreenContent(
     uiState: WeightEntriesListUiState,
     onEditClick: (Long) -> Unit,
     onDeleteClick: (Long) -> Unit,
@@ -98,7 +101,9 @@ private fun WeightEntriesListScreenContent(
         }
     } else if (uiState.entries.isEmpty()) {
         Box(
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier
+                .fillMaxSize()
+                .testTag("entries_list_screen"),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -111,8 +116,9 @@ private fun WeightEntriesListScreenContent(
         LazyColumn(
             modifier = modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(GesundMeSpacing.Medium)
+                .testTag("entries_list_screen"),
+            verticalArrangement = Arrangement.spacedBy(GesundMeSpacing.Small)
         ) {
             items(uiState.entries) { entry ->
                 WeightEntryItem(
@@ -130,7 +136,7 @@ private fun WeightEntriesListScreenContent(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(GesundMeSpacing.Medium),
             contentAlignment = Alignment.BottomCenter
         ) {
             Text(
@@ -151,12 +157,13 @@ private fun WeightEntryItem(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        shape = MaterialTheme.shapes.small,
+        elevation = CardDefaults.cardElevation(defaultElevation = GesundMeElevation.Card)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(GesundMeSpacing.Medium),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
