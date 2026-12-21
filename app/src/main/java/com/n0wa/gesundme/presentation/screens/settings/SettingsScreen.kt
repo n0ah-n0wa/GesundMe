@@ -31,12 +31,16 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +75,17 @@ fun SettingsScreen(
     var pendingReminderEnabled by remember { mutableStateOf<Boolean?>(null) }
     var pendingPrivacyEnabled by remember { mutableStateOf<Boolean?>(null) }
     var authenticationError by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshReminderAvailability()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Permission launcher
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -83,9 +98,8 @@ fun SettingsScreen(
                 pendingReminderEnabled = null
             }
         } else {
-            // Permission denied
             pendingReminderEnabled = null
-            // Error will be shown when user tries to save
+            viewModel.reportReminderPermissionDenied()
         }
     }
 
@@ -248,9 +262,10 @@ fun SettingsScreenContent(
 
             // Reminder Settings
             ReminderCard(
-                reminderEnabled = uiState.reminderEnabled,
+                reminderEnabled = uiState.reminderEnabled && !uiState.remindersUnavailable,
                 reminderHour = uiState.reminderHour,
                 reminderMinute = uiState.reminderMinute,
+                reminderStatusMessage = uiState.reminderStatusMessage,
                 onReminderEnabledChange = onReminderEnabledChange,
                 onReminderTimeChange = onReminderTimeChange
             )
@@ -513,6 +528,7 @@ private fun ReminderCard(
     reminderEnabled: Boolean,
     reminderHour: Int,
     reminderMinute: Int,
+    reminderStatusMessage: String? = null,
     onReminderEnabledChange: (Boolean) -> Unit,
     onReminderTimeChange: (Int, Int) -> Unit
 ) {
@@ -547,6 +563,15 @@ private fun ReminderCard(
                 Switch(
                     checked = reminderEnabled,
                     onCheckedChange = onReminderEnabledChange
+                )
+            }
+
+            reminderStatusMessage?.let { message ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
                 )
             }
             

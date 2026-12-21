@@ -271,5 +271,7 @@ class StatisticsViewModelTest {
         override fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntry>> = flow {
             throw IllegalStateException("repository unavailable")
         }
+        override suspend fun getById(id: Long): WeightEntry? = null
+        override suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean = false
     }
 }

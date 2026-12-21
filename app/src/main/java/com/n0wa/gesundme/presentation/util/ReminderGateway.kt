@@ -9,17 +9,18 @@ interface ReminderGateway {
 }
 
 class AndroidReminderGateway(
-    private val context: Context
+    private val context: Context,
+    private val reminderScheduler: ReminderScheduler
 ) : ReminderGateway {
     override fun hasNotificationPermission(): Boolean {
         return PermissionHelper.hasNotificationPermission(context)
     }
 
     override fun scheduleDailyReminder(hour: Int, minute: Int) {
-        ReminderScheduler.scheduleDailyReminder(context, hour, minute)
+        reminderScheduler.scheduleDailyReminder(hour, minute)
     }
 
     override fun cancelReminder() {
-        ReminderScheduler.cancelReminder(context)
+        reminderScheduler.cancelReminder()
     }
 }

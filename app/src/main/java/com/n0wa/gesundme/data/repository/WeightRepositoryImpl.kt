@@ -35,5 +35,13 @@ class WeightRepositoryImpl(
             entities.map { it.toDomain() }
         }
     }
+
+    override suspend fun getById(id: Long): WeightEntry? {
+        return dao.getById(id)?.toDomain()
+    }
+
+    override suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean {
+        return dao.existsInRange(startInclusive, endExclusive)
+    }
 }
 

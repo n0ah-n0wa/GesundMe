@@ -10,5 +10,8 @@ interface WeightRepository {
     fun getAll(): Flow<List<WeightEntry>>
     /** Half-open query: [start, end). */
     fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntry>>
+    suspend fun getById(id: Long): WeightEntry?
+    /** Half-open existence check: [startInclusive, endExclusive). */
+    suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean
 }
 

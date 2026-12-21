@@ -9,12 +9,15 @@ class FakeReminderGateway(
         private set
     var scheduledMinute: Int? = null
         private set
+    var scheduleCalls: Int = 0
+        private set
     var cancelCalls: Int = 0
         private set
 
     override fun hasNotificationPermission(): Boolean = permissionGranted
 
     override fun scheduleDailyReminder(hour: Int, minute: Int) {
+        scheduleCalls += 1
         scheduledHour = hour
         scheduledMinute = minute
     }

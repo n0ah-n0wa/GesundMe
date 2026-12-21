@@ -30,6 +30,7 @@ class SettingsViewModel @Inject constructor(
         heightCm = 170,
         system = MeasurementSystem.METRIC
     )
+    private var persistedSettings: UserSettings? = null
 
     init {
         loadSettings()
@@ -49,6 +50,7 @@ class SettingsViewModel @Inject constructor(
                     }
                 }
                 .collect { settings ->
+                    persistedSettings = settings
                     heightForm = HeightSettingsForm.fromCanonical(
                         heightCm = settings.heightCm,
                         system = settings.measurementSystem
@@ -62,6 +64,7 @@ class SettingsViewModel @Inject constructor(
                             privacyEnabled = settings.privacyEnabled,
                             errorMessage = null
                         ).withHeightForm(heightForm)
+                            .withReminderAvailability(reminderGateway.hasNotificationPermission())
                     }
                 }
         }
@@ -103,10 +106,21 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
             try {
+                val previous = persistedSettings
+                val permissionGranted = reminderGateway.hasNotificationPermission()
+                val enablingWithoutPermission =
+                    currentState.reminderEnabled &&
+                        !permissionGranted &&
+                        previous?.reminderEnabled != true
+
                 val settings = UserSettings(
                     weightUnit = currentState.measurementSystem.toWeightUnit(),
                     heightCm = heightValue,
-                    reminderEnabled = currentState.reminderEnabled,
+                    reminderEnabled = if (enablingWithoutPermission) {
+                        false
+                    } else {
+                        currentState.reminderEnabled
+                    },
                     reminderHour = currentState.reminderHour,
                     reminderMinute = currentState.reminderMinute,
                     privacyEnabled = currentState.privacyEnabled,
@@ -114,24 +128,34 @@ class SettingsViewModel @Inject constructor(
                 )
 
                 useCases.updateUserSettings(settings)
+                persistedSettings = settings
 
-                if (settings.reminderEnabled) {
-                    if (!reminderGateway.hasNotificationPermission()) {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                errorMessage = "Notification permission is required for reminders. Please grant permission in settings."
-                            )
-                        }
-                        return@launch
-                    }
+                val reminderChanged = previous == null ||
+                    previous.reminderEnabled != settings.reminderEnabled ||
+                    previous.reminderHour != settings.reminderHour ||
+                    previous.reminderMinute != settings.reminderMinute
 
-                    reminderGateway.scheduleDailyReminder(
-                        settings.reminderHour,
-                        settings.reminderMinute
-                    )
-                } else {
+                if (enablingWithoutPermission) {
                     reminderGateway.cancelReminder()
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            reminderEnabled = false,
+                            errorMessage = REMINDERS_UNAVAILABLE_MESSAGE
+                        ).withReminderAvailability(permissionGranted = false)
+                    }
+                    return@launch
+                }
+
+                if (reminderChanged) {
+                    if (settings.reminderEnabled && permissionGranted) {
+                        reminderGateway.scheduleDailyReminder(
+                            settings.reminderHour,
+                            settings.reminderMinute
+                        )
+                    } else {
+                        reminderGateway.cancelReminder()
+                    }
                 }
 
                 heightForm = HeightSettingsForm.fromCanonical(
@@ -141,8 +165,11 @@ class SettingsViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        successMessage = "Settings successfully saved"
+                        reminderEnabled = settings.reminderEnabled,
+                        successMessage = "Settings successfully saved",
+                        errorMessage = null
                     ).withHeightForm(heightForm)
+                        .withReminderAvailability(permissionGranted)
                 }
             } catch (e: Exception) {
                 _uiState.update {
@@ -160,7 +187,7 @@ class SettingsViewModel @Inject constructor(
             it.copy(
                 reminderEnabled = enabled,
                 successMessage = null
-            )
+            ).withReminderAvailability(reminderGateway.hasNotificationPermission())
         }
     }
 
@@ -171,6 +198,21 @@ class SettingsViewModel @Inject constructor(
                 reminderMinute = minute,
                 successMessage = null
             )
+        }
+    }
+
+    fun refreshReminderAvailability() {
+        _uiState.update {
+            it.withReminderAvailability(reminderGateway.hasNotificationPermission())
+        }
+    }
+
+    fun reportReminderPermissionDenied() {
+        _uiState.update {
+            it.copy(
+                reminderEnabled = persistedSettings?.reminderEnabled == true,
+                errorMessage = REMINDERS_UNAVAILABLE_MESSAGE
+            ).withReminderAvailability(permissionGranted = false)
         }
     }
 
@@ -199,6 +241,11 @@ class SettingsViewModel @Inject constructor(
             ).withHeightForm(heightForm)
         }
     }
+
+    companion object {
+        const val REMINDERS_UNAVAILABLE_MESSAGE =
+            "Reminders are unavailable until notification permission is granted. Enable notifications for GesundMe in system settings."
+    }
 }
 
 private fun SettingsUiState.withHeightForm(form: HeightSettingsForm): SettingsUiState {
@@ -210,5 +257,17 @@ private fun SettingsUiState.withHeightForm(form: HeightSettingsForm): SettingsUi
         heightFeetInput = form.feetInput,
         heightInchesInput = form.inchesInput,
         isSaveEnabled = form.isSaveEnabled()
+    )
+}
+
+private fun SettingsUiState.withReminderAvailability(permissionGranted: Boolean): SettingsUiState {
+    val unavailable = reminderEnabled && !permissionGranted
+    return copy(
+        remindersUnavailable = unavailable,
+        reminderStatusMessage = if (unavailable) {
+            SettingsViewModel.REMINDERS_UNAVAILABLE_MESSAGE
+        } else {
+            null
+        }
     )
 }

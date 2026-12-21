@@ -62,6 +62,14 @@ class FakeWeightRepository(
         }
     }
 
+    override suspend fun getById(id: Long): WeightEntry? {
+        return entries.value.firstOrNull { it.id == id }
+    }
+
+    override suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean {
+        return entries.value.any { it.timestamp >= startInclusive && it.timestamp < endExclusive }
+    }
+
     fun snapshot(): List<WeightEntry> = entries.value
 
     private suspend fun awaitPersistGate() {

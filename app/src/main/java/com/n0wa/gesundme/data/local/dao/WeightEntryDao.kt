@@ -28,5 +28,11 @@ interface WeightEntryDao {
 
     @Query("SELECT * FROM weight_entries WHERE timestamp >= :startInclusive AND timestamp < :endExclusive ORDER BY timestamp DESC")
     fun getByPeriod(startInclusive: Long, endExclusive: Long): Flow<List<WeightEntryEntity>>
+
+    @Query("SELECT * FROM weight_entries WHERE id = :id")
+    suspend fun getById(id: Long): WeightEntryEntity?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM weight_entries WHERE timestamp >= :startInclusive AND timestamp < :endExclusive)")
+    suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean
 }
 
