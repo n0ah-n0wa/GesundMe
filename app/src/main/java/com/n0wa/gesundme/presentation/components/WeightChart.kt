@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,23 +25,39 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.n0wa.gesundme.domain.model.MeasurementSystem
+import com.n0wa.gesundme.domain.model.TimePeriod
 import com.n0wa.gesundme.domain.model.WeightEntry
 import com.n0wa.gesundme.domain.model.WeightStatistics
+import com.n0wa.gesundme.presentation.chart.ChartSelection
+import com.n0wa.gesundme.presentation.chart.ChartTimeCoordinates
+import com.n0wa.gesundme.presentation.chart.ChartXAxisItemPlacer
+import com.n0wa.gesundme.presentation.chart.ChartXAxisLabels
+import com.n0wa.gesundme.presentation.chart.ChartYAxisItemPlacer
+import com.n0wa.gesundme.presentation.chart.ChartYAxisScale
+import com.n0wa.gesundme.presentation.util.DateFormatter
 import com.n0wa.gesundme.presentation.util.WeightFormatter
-import com.patrykandpatrick.vico.compose.axis.horizontal.bottomAxis
-import com.patrykandpatrick.vico.compose.axis.vertical.startAxis
+import com.patrykandpatrick.vico.compose.axis.horizontal.rememberBottomAxis
+import com.patrykandpatrick.vico.compose.axis.vertical.rememberStartAxis
 import com.patrykandpatrick.vico.compose.chart.Chart
 import com.patrykandpatrick.vico.compose.chart.line.lineChart
 import com.patrykandpatrick.vico.compose.chart.line.lineSpec
 import com.patrykandpatrick.vico.compose.style.ProvideChartStyle
 import com.patrykandpatrick.vico.core.axis.AxisPosition
 import com.patrykandpatrick.vico.core.axis.formatter.AxisValueFormatter
+import com.patrykandpatrick.vico.core.chart.values.AxisValuesOverrider
 import com.patrykandpatrick.vico.core.entry.entryModelOf
 import com.patrykandpatrick.vico.core.entry.entryOf
+import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -47,31 +67,42 @@ fun WeightChart(
     statistics: WeightStatistics?,
     userSettings: com.n0wa.gesundme.domain.model.UserSettings?,
     modifier: Modifier = Modifier,
-    selectionResetKey: Any? = null
+    selectionResetKey: Any? = null,
+    selectedPeriod: TimePeriod? = null
 ) {
     if (entries.isEmpty()) {
         return
     }
 
-    // Ensure we have at least one entry (already checked above, but extra safety)
-    val sortedEntries = entries.sortedBy { it.timestamp }
-    
-    // For single entry, we can still show the chart, but skip average line
-    val hasMultipleEntries = sortedEntries.size > 1
     val measurementSystem = userSettings?.measurementSystem ?: MeasurementSystem.METRIC
-    
-    // State for touch interaction
-    var selectedIndex by remember(selectionResetKey) { mutableStateOf<Int?>(null) }
-    var touchPosition by remember(selectionResetKey) { mutableStateOf<Offset?>(null) }
+    val chartModelData = remember(entries, measurementSystem) {
+        ChartTimeCoordinates.fromEntries(entries, measurementSystem)
+    }
+    val points = chartModelData.points
+    val hasMultipleEntries = points.size > 1
+    val datasetResetKey = remember(entries, selectionResetKey) {
+        listOf(selectionResetKey, entries.map { Triple(it.id, it.timestamp, it.weightKg) })
+    }
+
+    var selectedEntryId by remember(datasetResetKey) { mutableStateOf<Long?>(null) }
+    var tooltipAnchor by remember(datasetResetKey) { mutableStateOf<Offset?>(null) }
     var containerSize by remember { mutableStateOf(Size.Zero) }
-    
+    var tooltipSize by remember { mutableStateOf(IntSize.Zero) }
+
+    DisposableEffect(datasetResetKey) {
+        onDispose {
+            selectedEntryId = null
+            tooltipAnchor = null
+        }
+    }
+
     val density = LocalDensity.current
-    
-    // Convert entries to chart data
-    val chartEntries = remember(sortedEntries, measurementSystem) {
-        sortedEntries.mapIndexed { index, entry ->
-            val weight = WeightFormatter.displayWeightValue(entry.weightKg, measurementSystem)
-            entryOf(index.toFloat(), weight)
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelSmall
+
+    val chartEntries = remember(points) {
+        points.map { point ->
+            entryOf(point.x, point.y)
         }
     }
 
@@ -79,77 +110,159 @@ fun WeightChart(
         entryModelOf(chartEntries)
     }
 
-    // Create average line entries from canonical average, converted only for display
     val averageWeight = statistics?.averageWeight
     val averageWeightDisplay = averageWeight?.let {
         WeightFormatter.displayWeightValue(it, measurementSystem)
     }
-    val averageLineEntries = remember(sortedEntries.size, averageWeightDisplay) {
+    val averageLineEntries = remember(chartModelData.minX, chartModelData.maxX, averageWeightDisplay) {
         if (averageWeightDisplay == null) {
             emptyList()
         } else {
-            sortedEntries.indices.map { index ->
-                entryOf(index.toFloat(), averageWeightDisplay)
-            }
+            listOf(
+                entryOf(chartModelData.minX, averageWeightDisplay),
+                entryOf(chartModelData.maxX, averageWeightDisplay)
+            )
         }
     }
 
-    // Weight formatter for Y-axis
+    val yAxisScale = remember(points, averageWeightDisplay) {
+        val displayValues = buildList {
+            addAll(points.map { it.y })
+            averageWeightDisplay?.let(::add)
+        }
+        ChartYAxisScale.fromDisplayValues(displayValues)
+    }
+    val axisValuesOverrider = remember(yAxisScale) {
+        AxisValuesOverrider.fixed(
+            minY = yAxisScale.minY,
+            maxY = yAxisScale.maxY
+        )
+    }
+    val yAxisItemPlacer = remember(yAxisScale) {
+        ChartYAxisItemPlacer(yAxisScale.ticks)
+    }
+    val locale = Locale.getDefault()
+    val zoneId = remember { ZoneId.systemDefault() }
+    val xAxisSpec = remember(chartModelData, selectedPeriod, zoneId) {
+        ChartXAxisLabels.specFor(
+            model = chartModelData,
+            period = selectedPeriod,
+            zoneId = zoneId
+        )
+    }
+    val xAxisItemPlacer = remember(xAxisSpec) {
+        ChartXAxisItemPlacer(xAxisSpec.tickXs)
+    }
+
     val weightFormatter = AxisValueFormatter<AxisPosition.Vertical.Start> { value, _ ->
-        WeightFormatter.formatNumber(value.toDouble())
+        ChartYAxisScale.formatTick(value, locale)
     }
 
-    // Date formatter for X-axis (dd.mm format)
     val dateAxisFormatter = AxisValueFormatter<AxisPosition.Horizontal.Bottom> { value, _ ->
-        val index = value.toInt()
-        if (index >= 0 && index < sortedEntries.size) {
-            // Format as dd.mm (e.g., 26.12)
-            val calendar = java.util.Calendar.getInstance().apply {
-                timeInMillis = sortedEntries[index].timestamp
-            }
-            val day = calendar.get(java.util.Calendar.DAY_OF_MONTH)
-            val month = calendar.get(java.util.Calendar.MONTH) + 1 // Calendar months are 0-based
-            String.format(Locale.getDefault(), "%02d.%02d", day, month)
-        } else {
-            ""
-        }
+        ChartXAxisLabels.formatTick(
+            x = value,
+            model = chartModelData,
+            spec = xAxisSpec,
+            locale = locale,
+            zoneId = zoneId
+        )
     }
 
-    // Combine main line and average line into single chart
-    // Only show average line if we have multiple entries and statistics
     val combinedChartModel = if (statistics?.averageWeight != null && hasMultipleEntries) {
         entryModelOf(
-            chartEntries, // Main weight line (series 0)
-            averageLineEntries // Average line (series 1)
+            chartEntries,
+            averageLineEntries
         )
     } else {
         chartModel
     }
 
-    // Function to calculate index from touch position
-    fun calculateIndexFromPosition(x: Float, width: Float): Int? {
-        if (sortedEntries.isEmpty() || width <= 0) return null
-        
-        // Account for chart padding (16.dp on each side = 32.dp total)
-        val paddingPx = with(density) { 32.dp.toPx() }
-        val chartWidth = width - paddingPx
-        val relativeX = (x - paddingPx / 2).coerceIn(0f, chartWidth)
-        
-        // Calculate index based on position
-        val fraction = relativeX / chartWidth
-        val index = (fraction * (sortedEntries.size - 1)).roundToInt()
-            .coerceIn(0, sortedEntries.size - 1)
-        
-        return index
+    val chartPaddingPx = with(density) { 16.dp.toPx() }
+    val hitSlopPx = with(density) { 32.dp.toPx() }
+    val tooltipMarginPx = with(density) { 8.dp.toPx() }
+    val startAxisWidthPx = remember(yAxisScale, locale, labelStyle, density) {
+        val widestLabel = yAxisScale.ticks.maxOfOrNull { tick ->
+            textMeasurer.measure(
+                text = ChartYAxisScale.formatTick(tick, locale),
+                style = labelStyle
+            ).size.width
+        } ?: 0
+        widestLabel + with(density) { 12.dp.toPx() }
     }
-    
+    val bottomAxisHeightPx = remember(xAxisSpec, locale, zoneId, labelStyle, density) {
+        val sampleLabel = xAxisSpec.tickXs.firstOrNull()?.let { x ->
+            ChartXAxisLabels.formatTick(x, chartModelData, xAxisSpec, locale, zoneId)
+        } ?: "00"
+        textMeasurer.measure(text = sampleLabel, style = labelStyle).size.height +
+            with(density) { 12.dp.toPx() }
+    }
+
+    fun clearSelection() {
+        selectedEntryId = null
+        tooltipAnchor = null
+    }
+
+    fun handleChartTouch(touch: Offset) {
+        if (points.isEmpty() || containerSize.width <= 0f || containerSize.height <= 0f) {
+            return
+        }
+        val plot = ChartSelection.plotArea(
+            chartWidth = containerSize.width,
+            chartHeight = containerSize.height,
+            startInset = chartPaddingPx + startAxisWidthPx,
+            bottomInset = chartPaddingPx + bottomAxisHeightPx,
+            endInset = chartPaddingPx,
+            topInset = chartPaddingPx
+        )
+        val selected = ChartSelection.select(
+            touchX = touch.x,
+            touchY = touch.y,
+            plot = plot,
+            points = points,
+            minX = chartModelData.minX,
+            maxX = chartModelData.maxX,
+            minY = yAxisScale.minY,
+            maxY = yAxisScale.maxY,
+            hitSlopPx = hitSlopPx
+        )
+        if (selected == null) {
+            clearSelection()
+        } else {
+            selectedEntryId = selected.entryId
+            tooltipAnchor = ChartSelection.pointPixel(
+                point = selected,
+                plot = plot,
+                minX = chartModelData.minX,
+                maxX = chartModelData.maxX,
+                minY = yAxisScale.minY,
+                maxY = yAxisScale.maxY
+            )
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
+            .semantics {
+                testTag = "weight_chart"
+                contentDescription = "Weight chart"
+            }
             .onGloballyPositioned { coordinates ->
                 containerSize = Size(
                     coordinates.size.width.toFloat(),
                     coordinates.size.height.toFloat()
+                )
+            }
+            .pointerInput(chartModelData, yAxisScale, containerSize, startAxisWidthPx, bottomAxisHeightPx) {
+                detectTapGestures { offset ->
+                    handleChartTouch(offset)
+                }
+            }
+            .pointerInput(chartModelData, yAxisScale, containerSize, startAxisWidthPx, bottomAxisHeightPx) {
+                detectDragGestures(
+                    onDrag = { change, _ ->
+                        handleChartTouch(change.position)
+                    }
                 )
             }
     ) {
@@ -157,13 +270,11 @@ fun WeightChart(
             Chart(
                 chart = lineChart(
                     lines = listOf(
-                        // Main weight line
                         lineSpec(
                             lineColor = MaterialTheme.colorScheme.primary,
                             lineThickness = 3.dp,
                             pointSize = 6.dp
                         ),
-                        // Average dashed line (only if statistics available and multiple entries)
                         if (statistics?.averageWeight != null && hasMultipleEntries) {
                             lineSpec(
                                 lineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
@@ -172,100 +283,87 @@ fun WeightChart(
                             )
                         } else null
                     ).filterNotNull(),
-                    spacing = 8.dp
+                    spacing = 8.dp,
+                    axisValuesOverrider = axisValuesOverrider
                 ),
                 model = combinedChartModel,
-                startAxis = startAxis(
+                startAxis = rememberStartAxis(
                     valueFormatter = weightFormatter,
-                    guideline = null,
-                    tick = null,
-                    axis = null
+                    itemPlacer = yAxisItemPlacer
                 ),
-                bottomAxis = bottomAxis(
+                bottomAxis = rememberBottomAxis(
                     valueFormatter = dateAxisFormatter,
-                    guideline = null,
-                    tick = null,
-                    axis = null
+                    itemPlacer = xAxisItemPlacer,
+                    guideline = null
                 ),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(16.dp)
-                    .pointerInput(Unit) {
-                        val paddingPx = with(density) { 16.dp.toPx() }
-                        detectTapGestures { offset ->
-                            selectedIndex = calculateIndexFromPosition(offset.x, size.width.toFloat())
-                            // Convert to container coordinates (add padding)
-                            touchPosition = Offset(offset.x + paddingPx, offset.y + paddingPx)
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        val paddingPx = with(density) { 16.dp.toPx() }
-                        detectDragGestures(
-                            onDrag = { change, _ ->
-                                val offset = change.position
-                                selectedIndex = calculateIndexFromPosition(offset.x, size.width.toFloat())
-                                // Convert to container coordinates (add padding)
-                                touchPosition = Offset(offset.x + paddingPx, offset.y + paddingPx)
-                            },
-                            onDragEnd = {
-                                // Keep showing the last selected point
-                            }
-                        )
-                    }
             )
         }
-        
-        // Tooltip overlay
-        selectedIndex?.let { index ->
-            touchPosition?.let { position ->
-                if (index >= 0 && index < sortedEntries.size) {
-                    val entry = sortedEntries[index]
-                    val weightText = WeightFormatter.formatWeight(entry.weightKg, measurementSystem)
-                    
-                    // Format date as dd.mm
-                    val calendar = java.util.Calendar.getInstance().apply {
-                        timeInMillis = entry.timestamp
-                    }
-                    val day = calendar.get(java.util.Calendar.DAY_OF_MONTH)
-                    val month = calendar.get(java.util.Calendar.MONTH) + 1
-                    val dateText = String.format(Locale.getDefault(), "%02d.%02d", day, month)
-                    
-                    // Calculate tooltip position (above touch point, but keep within bounds)
-                    val tooltipWidth = 150 // Approximate tooltip width in pixels
-                    val tooltipHeight = 80 // Approximate tooltip height in pixels
-                    val tooltipOffsetX = position.x.coerceIn(
-                        tooltipWidth / 2f,
-                        containerSize.width - tooltipWidth / 2f
-                    ) - tooltipWidth / 2f
-                    val tooltipOffsetY = (position.y - tooltipHeight - 8f).coerceAtLeast(8f)
-                    
-                    Card(
-                        modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    tooltipOffsetX.roundToInt(),
-                                    tooltipOffsetY.roundToInt()
-                                )
-                            },
-                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp)
-                        ) {
-                            Text(
-                                text = dateText,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = weightText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+
+        selectedEntryId?.let { entryId ->
+            tooltipAnchor?.let { anchor ->
+                val point = chartModelData.pointForEntryId(entryId) ?: return@let
+                val entry = chartModelData.entryForPoint(point) ?: return@let
+                val weightText = WeightFormatter.formatWeight(entry.weightKg, measurementSystem)
+                val dateText = DateFormatter.formatDateShort(entry.timestamp)
+                val tooltipDescription = "$dateText, $weightText"
+                val origin = ChartSelection.tooltipOrigin(
+                    anchorX = anchor.x,
+                    anchorY = anchor.y,
+                    tooltipWidth = tooltipSize.width.toFloat().takeIf { it > 0f }
+                        ?: with(density) { 120.dp.toPx() },
+                    tooltipHeight = tooltipSize.height.toFloat().takeIf { it > 0f }
+                        ?: with(density) { 56.dp.toPx() },
+                    containerWidth = containerSize.width,
+                    containerHeight = containerSize.height,
+                    margin = tooltipMarginPx
+                )
+
+                Card(
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                origin.x.roundToInt(),
+                                origin.y.roundToInt()
                             )
                         }
+                        .wrapContentSize(unbounded = true)
+                        .onSizeChanged { tooltipSize = it }
+                        .semantics {
+                            testTag = "chart_tooltip"
+                            contentDescription = tooltipDescription
+                        }
+                        .pointerInput(entryId) {
+                            detectTapGestures {
+                                clearSelection()
+                            }
+                        },
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .padding(12.dp)
+                            .width(IntrinsicSize.Max)
+                    ) {
+                        Text(
+                            text = dateText,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = weightText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
