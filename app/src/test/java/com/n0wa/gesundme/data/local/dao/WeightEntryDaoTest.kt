@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.n0wa.gesundme.data.local.db.GesundMeDatabase
 import com.n0wa.gesundme.data.local.entity.WeightEntryEntity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,7 +31,7 @@ class WeightEntryDaoTest {
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext(),
-            GesundMeDatabase::class.java
+            GesundMeDatabase::class.java,
         )
             .allowMainThreadQueries()
             .build()
@@ -47,8 +48,8 @@ class WeightEntryDaoTest {
         val id = dao.insert(
             WeightEntryEntity(
                 timestamp = 1_500L,
-                weightKg = 81.4f
-            )
+                weightKg = 81.4f,
+            ),
         )
 
         val loaded = dao.getById(id)
@@ -84,6 +85,18 @@ class WeightEntryDaoTest {
         dao.insert(WeightEntryEntity(timestamp = endExclusive, weightKg = 70.0f))
 
         assertFalse(dao.existsInRange(startInclusive, endExclusive))
+    }
+
+    @Test
+    fun `getByPeriod includes startInclusive and excludes endExclusive`() = runTest {
+        dao.insert(WeightEntryEntity(id = 7L, timestamp = startInclusive, weightKg = 70.0f))
+        dao.insert(WeightEntryEntity(id = 8L, timestamp = endExclusive - 1L, weightKg = 71.0f))
+        dao.insert(WeightEntryEntity(id = 9L, timestamp = endExclusive, weightKg = 72.0f))
+
+        val entries = dao.getByPeriod(startInclusive, endExclusive).first()
+
+        assertEquals(listOf(8L, 7L), entries.map { it.id })
+        assertEquals(listOf(71.0f, 70.0f), entries.map { it.weightKg })
     }
 
     @Test

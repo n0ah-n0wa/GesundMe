@@ -61,4 +61,3 @@ class UpdateUserSettingsUseCaseTest {
         verify(repository).updateSettings(settings2)
     }
 }
-

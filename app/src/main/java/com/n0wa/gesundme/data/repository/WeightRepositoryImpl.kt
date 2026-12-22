@@ -7,10 +7,9 @@ import com.n0wa.gesundme.domain.model.WeightEntry
 import com.n0wa.gesundme.domain.repository.WeightRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
 
-class WeightRepositoryImpl(
-    private val dao: WeightEntryDao
-) : WeightRepository {
+class WeightRepositoryImpl @Inject constructor(private val dao: WeightEntryDao) : WeightRepository {
 
     override suspend fun add(entry: WeightEntry) {
         dao.insert(entry.toEntity())
@@ -24,24 +23,16 @@ class WeightRepositoryImpl(
         dao.delete(id)
     }
 
-    override fun getAll(): Flow<List<WeightEntry>> {
-        return dao.getAll().map { entities ->
+    override fun getAll(): Flow<List<WeightEntry>> = dao.getAll().map { entities ->
+        entities.map { it.toDomain() }
+    }
+
+    override fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntry>> =
+        dao.getByPeriod(startInclusive = start, endExclusive = end).map { entities ->
             entities.map { it.toDomain() }
         }
-    }
 
-    override fun getByPeriod(start: Long, end: Long): Flow<List<WeightEntry>> {
-        return dao.getByPeriod(startInclusive = start, endExclusive = end).map { entities ->
-            entities.map { it.toDomain() }
-        }
-    }
+    override suspend fun getById(id: Long): WeightEntry? = dao.getById(id)?.toDomain()
 
-    override suspend fun getById(id: Long): WeightEntry? {
-        return dao.getById(id)?.toDomain()
-    }
-
-    override suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean {
-        return dao.existsInRange(startInclusive, endExclusive)
-    }
+    override suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean = dao.existsInRange(startInclusive, endExclusive)
 }
-

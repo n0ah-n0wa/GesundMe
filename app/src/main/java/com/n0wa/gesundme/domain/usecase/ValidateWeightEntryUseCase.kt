@@ -7,12 +7,8 @@ sealed class ValidationResult {
     data class Invalid(val message: String) : ValidationResult()
 }
 
-class ValidateWeightEntryUseCase {
-    operator fun invoke(
-        weight: String,
-        dateMillis: Long,
-        timeMillis: Long
-    ): ValidationResult {
+class ValidateWeightEntryUseCase @javax.inject.Inject constructor() {
+    operator fun invoke(weight: String, dateMillis: Long, timeMillis: Long): ValidationResult {
         if (parseWeight(weight) == null) {
             return ValidationResult.Invalid("Weight must be greater than 0")
         }
@@ -28,9 +24,9 @@ class ValidateWeightEntryUseCase {
             set(java.util.Calendar.SECOND, timeCalendar.get(java.util.Calendar.SECOND))
             set(java.util.Calendar.MILLISECOND, 0)
         }
-        
+
         val timestamp = calendar.timeInMillis
-        
+
         // Validate timestamp is not in the future
         if (timestamp > System.currentTimeMillis()) {
             return ValidationResult.Invalid("Date and time cannot be in the future")
@@ -53,7 +49,5 @@ class ValidateWeightEntryUseCase {
         return calendar.timeInMillis
     }
 
-    fun parseWeight(weight: String): Float? {
-        return MeasurementInput.parsePositiveWeight(weight)?.toFloat()
-    }
+    fun parseWeight(weight: String): Float? = MeasurementInput.parsePositiveWeight(weight)?.toFloat()
 }

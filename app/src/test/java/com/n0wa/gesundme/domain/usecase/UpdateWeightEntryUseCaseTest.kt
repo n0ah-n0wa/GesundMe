@@ -26,7 +26,7 @@ class UpdateWeightEntryUseCaseTest {
         val entry = WeightEntry(
             id = 1L,
             timestamp = 1234567890L,
-            weightKg = 75.0f
+            weightKg = 75.0f,
         )
 
         // When
@@ -43,7 +43,7 @@ class UpdateWeightEntryUseCaseTest {
         val originalEntry = WeightEntry(
             id = 1L,
             timestamp = 1234567890L,
-            weightKg = 70.0f
+            weightKg = 70.0f,
         )
         val updatedEntry = originalEntry.copy(weightKg = 72.5f)
 
@@ -54,4 +54,3 @@ class UpdateWeightEntryUseCaseTest {
         verify(repository).update(updatedEntry)
     }
 }
-

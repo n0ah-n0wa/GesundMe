@@ -1,10 +1,8 @@
 package com.n0wa.gesundme.testing
 
-import com.n0wa.gesundme.presentation.util.ReminderGateway
+import com.n0wa.gesundme.core.notification.ReminderGateway
 
-class FakeReminderGateway(
-    var permissionGranted: Boolean = true
-) : ReminderGateway {
+class FakeReminderGateway(var permissionGranted: Boolean = true) : ReminderGateway {
     var scheduledHour: Int? = null
         private set
     var scheduledMinute: Int? = null

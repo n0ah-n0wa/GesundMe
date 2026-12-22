@@ -10,9 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * In-memory [SettingsRepository] for unit tests.
  * [UserSettings.heightCm] is stored as centimetres without conversion.
  */
-class FakeSettingsRepository(
-    initialSettings: UserSettings = TestData.userSettings()
-) : SettingsRepository {
+class FakeSettingsRepository(initialSettings: UserSettings = TestData.userSettings()) : SettingsRepository {
 
     private val settings = MutableStateFlow(initialSettings)
 

@@ -1,470 +1,307 @@
-# GesundMe 📊
+# GesundMe
 
 <div align="center">
 
-**A modern Android weight tracking application built with Clean Architecture and Jetpack Compose**
+**A local Android weight tracker built with Jetpack Compose**
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-blue.svg)](https://kotlinlang.org/)
 [![Android](https://img.shields.io/badge/Android-9%2B-green.svg)](https://www.android.com/)
 [![Compose](https://img.shields.io/badge/Compose-2024.09.00-orange.svg)](https://developer.android.com/jetpack/compose)
+[![CI](https://github.com/n0ah-n0wa/GesundMe/actions/workflows/ci.yml/badge.svg)](https://github.com/n0ah-n0wa/GesundMe/actions/workflows/ci.yml)
 
 </div>
 
 ---
 
-## 📱 Introduction
+## Introduction
 
-**GesundMe** is a comprehensive weight tracking application designed to help users monitor their weight progress over time. Built with modern Android development practices, the app provides an intuitive interface for recording weight entries, analyzing trends, and viewing detailed statistics.
+**GesundMe** is an offline Android app for recording body weight, reviewing history, and viewing statistics. Data stays on the device in Room and Preferences DataStore. There is no account, backend, or cloud sync.
 
-The application follows **Clean Architecture** principles, ensuring maintainability, testability, and scalability for future enhancements such as nutrition tracking, workout planning, and wearable device integration.
+The app is a single Gradle module (`:app`) organized by feature, with a domain layer for business rules and a data layer for persistence.
 
-### Key Highlights
+### Highlights
 
-- 🏗️ **Clean Architecture** - Properly layered architecture with clear separation of concerns
-- 🎨 **Modern UI** - Built with Jetpack Compose and Material 3 design
-- 📊 **Data Visualization** - Interactive charts with trend analysis
-- 🧪 **Well Tested** - Comprehensive unit test coverage for domain layer
-- 🚀 **Production Ready** - Optimized with ProGuard/R8 and best practices
-
----
-
-## ✨ Features
-
-### Core Functionality
-
-- **📝 Weight Entry Management**
-
-  - Add weight entries for current or past dates
-  - View complete list of all weight entries
-  - Edit existing weight entries (weight, date, and time)
-  - Delete weight entries with confirmation dialog
-  - Access to entries list from main screen
-  - Recent entries preview (latest 5) on main screen
-  - Unlimited entries per day
-  - Automatic validation (weight > 0, no future dates)
-  - **Date Selection**: Calendar picker with year/month/day selection for past dates
-  - **Time Input**: Manual time entry with validation (00:00-23:59 format)
-  - **Flexible Input**: Supports both comma and period as decimal separator (e.g., 81,2 or 81.2)
-
-- **📊 Statistics & Analytics**
-
-  - View statistics for multiple time periods:
-    - Day
-    - Week
-    - Month (default)
-    - 6 Months
-    - Year
-    - Max (entire period from first entry to present)
-  - Comprehensive metrics:
-    - Minimum weight
-    - Maximum weight
-    - Average weight
-    - BMI calculation (based on user height)
-    - Weight change vs previous period
-    - Total weight change over time
-
-- **📈 Interactive Charts**
-
-  - Visualize weight trends over time
-  - Highlight minimum and maximum points
-  - Display average weight trend line (dashed)
-  - Support for multiple time periods
-  - Unit conversion (KG/LBS) for display
-  - **Touch Interaction**: Tap or drag on the chart to view specific date and weight values
-  - **Date Format**: Timestamps displayed in dd.mm format (e.g., 26.12)
-  - **Interactive Tooltip**: Real-time display of date and weight when interacting with the chart
-
-- **⚙️ User Settings**
-  - Weight unit preference (KG/LBS)
-  - Height configuration (for BMI calculation)
-  - Persistent settings via DataStore
-  - Success message feedback on save
-
-- **🧭 Navigation**
-  - Bottom navigation bar for easy access to main screens
-  - Home screen (house icon)
-  - Statistics screen (chart icon)
-  - Settings screen (gear icon)
-  - Seamless navigation between screens
-
-### Technical Features
-
-- **Offline First** - All data stored locally using Room database
-- **Reactive UI** - Built with Kotlin Flow and StateFlow
-- **Dependency Injection** - Hilt for clean dependency management
-- **Type Safety** - Full Kotlin with strict null safety
+- Jetpack Compose and Material 3 UI with a fixed GesundMe color palette
+- Weight history stored locally with Room
+- Metric and imperial display, with canonical storage in kilograms and centimetres
+- Daily reminders scheduled with inexact `AlarmManager.setWindow()`
+- Unit, ViewModel, and Compose tests for the current feature set
 
 ---
 
-## 🏗️ Architecture
+## Current features
 
-GesundMe follows **Clean Architecture** principles, organizing code into three distinct layers:
+### Weight entries
+
+- Add a weight entry for the current time or a past date and time
+- Edit weight, date, and time of an existing entry
+- Delete an entry after confirmation
+- Browse the full history and a recent-entries preview on Home
+- Multiple entries per day
+- Validation that rejects non-positive weights and future timestamps
+- Day / month / year wheel date picker with month-length and leap-year clamping
+- Manual time entry in `HH:mm` form
+- Comma or period as the decimal separator (`81,2` or `81.2`)
+
+### Statistics and charts
+
+- Periods: Day, Week, Month (default), 6 Months, Year, Max, and a custom start/end range
+- Minimum, maximum, average, BMI from stored height, change versus the previous period, and total change
+- Interactive Vico chart with min/max markers, average line, and tap/drag selection
+- Chart values follow the selected weight unit
+
+### Settings and privacy
+
+- Metric or imperial measurement system
+- Height in centimetres, or feet and inches, stored internally as centimetres
+- Daily reminder enablement and time
+- Optional app lock using biometric or device-credential authentication
+- Settings persisted in Preferences DataStore
+
+### Reminders
+
+- Daily reminder using inexact `AlarmManager.setWindow()` with a 15-minute window
+- Reschedule after reboot, time/time-zone/date changes, and app updates
+- Notification permission request on Android 13+
+- No exact-alarm permission
+
+### Navigation and presentation
+
+- Bottom navigation for Home, Statistics, and Settings
+- System bar inset handling
+- Light and dark themes using the GesundMe palette; dynamic wallpaper colors are off by default
+
+---
+
+## Deferred features
+
+These are **not implemented**. They may be considered later, but they are outside the current app:
+
+- Nutrition, calorie, or meal tracking
+- Workout or exercise tracking
+- Health Connect or wearable sync
+- Cloud sync, accounts, remote APIs, or a web dashboard
+- Home-screen widgets, CSV import/export, and social features
+
+---
+
+## Architecture
+
+GesundMe keeps Clean Architecture boundaries inside one Android module:
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    PRESENTATION LAYER                        │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
-│  │   Compose    │  │  ViewModels  │  │  UI States   │      │
-│  │     UI       │  │              │  │              │      │
-│  └──────────────┘  └──────────────┘  └──────────────┘      │
-│                          │                                   │
-│                          ▼                                   │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            │ Uses
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│                      DOMAIN LAYER                            │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
-│  │  Use Cases   │  │    Models    │  │  Repository   │      │
-│  │              │  │              │  │  Interfaces   │      │
-│  └──────────────┘  └──────────────┘  └──────────────┘      │
-│         │                  │                   │              │
-│         │                  │                   │              │
-│         └──────────────────┴───────────────────┘              │
-│                          │                                   │
-│                    Pure Kotlin                                │
-│              (No Android Dependencies)                         │
-└─────────────────────────────────────────────────────────────┘
-                            │
-                            │ Implements
-                            ▼
-┌─────────────────────────────────────────────────────────────┐
-│                       DATA LAYER                              │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
-│  │ Repositories│  │   Room DB    │  │  DataStore   │      │
-│  │             │  │              │  │              │      │
-│  │  (Impl)     │  │  Entities    │  │  Preferences │      │
-│  │             │  │  DAOs        │  │              │      │
-│  └──────────────┘  └──────────────┘  └──────────────┘      │
-│         │                  │                   │              │
-│         └──────────────────┴───────────────────┘              │
-│                          │                                   │
-│                    Mappers                                   │
-│              (Domain ↔ Entity)                               │
-└─────────────────────────────────────────────────────────────┘
+UI (Compose + ViewModels)
+        │
+        ▼
+Domain (use cases, models, repository interfaces)
+        │
+        ▼
+Data (Room, DataStore, repository implementations)
 ```
 
-### Layer Responsibilities
+ViewModels receive explicit use cases through Hilt constructor injection. There is no shared `UseCases` container.
 
-#### **Presentation Layer**
+### Package layout
 
-- **Compose UI**: Stateless composables for user interface
-- **ViewModels**: Manage UI state, handle user interactions, delegate to use cases
-- **UI States**: Immutable data classes representing screen state
+```
+app/src/main/java/com/n0wa/gesundme/
+├── app/                      Application and MainActivity
+├── navigation/               Routes, NavGraph, root scaffold
+├── feature/home/             Home screen and ViewModel
+├── feature/weightentry/      Add/edit entry, date wheels, time input
+├── feature/statistics/       Periods, custom range, chart
+├── feature/settings/         Units, height, reminders, privacy
+├── feature/entries/          Full weight-entry list
+├── core/design/              Theme tokens, cards, formatters
+├── core/notification/        Reminder scheduling and delivery
+├── core/time/                Clock, ranges, reminder occurrence math
+├── core/security/            Biometric / device-credential helper
+├── domain/                   Models, repository interfaces, use cases
+├── data/                     Room, DataStore, mappers, repositories
+└── di/                       Hilt modules (database, repositories, time)
+```
 
-#### **Domain Layer** (Pure Kotlin)
+Canonical storage:
 
-- **Use Cases**: Single-responsibility business logic operations
-- **Models**: Domain entities (WeightEntry, UserSettings, WeightStatistics)
-- **Repository Interfaces**: Contracts for data operations
+- Weight: `Float` kilograms
+- Height: `Int` centimetres
+- Timestamps: Unix epoch milliseconds
 
-#### **Data Layer**
-
-- **Repository Implementations**: Concrete implementations using Room and DataStore
-- **Room Database**: Local persistence with entities and DAOs
-- **DataStore**: User preferences storage
-- **Mappers**: Convert between domain models and data entities
-
-### Architecture Benefits
-
-✅ **Testability** - Domain layer is pure Kotlin, easily testable  
-✅ **Maintainability** - Clear separation of concerns  
-✅ **Scalability** - Easy to add new features without breaking existing code  
-✅ **Independence** - Domain layer independent of frameworks
-
----
-
-## 🛠️ Tech Stack
-
-### Core Technologies
-
-| Category          | Technology          | Version    |
-| ----------------- | ------------------- | ---------- |
-| **Language**      | Kotlin              | 2.0.21     |
-| **UI Framework**  | Jetpack Compose     | 2024.09.00 |
-| **Design System** | Material 3          | Latest     |
-| **Architecture**  | Clean Architecture  | -          |
-| **DI Framework**  | Hilt                | 2.51.1     |
-| **Database**      | Room                | 2.6.1      |
-| **Preferences**   | DataStore           | 1.1.1      |
-| **Async**         | Coroutines + Flow   | 1.9.0      |
-| **Charts**        | Vico Compose Charts | 1.13.0     |
-
-### Development Tools
-
-- **Build System**: Gradle Kotlin DSL
-- **Code Generation**: KSP (Kotlin Symbol Processing)
-- **Serialization**: Kotlin Serialization
-- **Minification**: ProGuard/R8
-
-### Testing
-
-- **Unit Testing**: JUnit 4
-- **Mocking**: Mockito + Mockito Kotlin
-- **Flow Testing**: Turbine
-- **Test Coverage**: ≥30% for domain layer
-
-### Android Requirements
-
-- **Min SDK**: 28 (Android 9.0)
-- **Target SDK**: 36 (Latest stable)
-- **Compile SDK**: 36
+Room schema export is enabled. The checked-in schema is `app/schemas/com.n0wa.gesundme.data.local.db.GesundMeDatabase/1.json`. Database version remains 1.
 
 ---
 
-## 🚀 Build Instructions
+## Tech stack
+
+| Category | Technology | Version |
+| --- | --- | --- |
+| Language | Kotlin | 2.0.21 |
+| Android Gradle Plugin | AGP | 8.13.2 |
+| Gradle wrapper | Gradle | 8.13 |
+| UI | Jetpack Compose BOM | 2024.09.00 |
+| Design | Material 3 | via Compose BOM |
+| DI | Hilt | 2.51.1 |
+| Database | Room | 2.6.1 |
+| Preferences | DataStore | 1.1.1 |
+| Async | Coroutines + Flow | 1.9.0 |
+| Charts | Vico | 1.13.0 |
+| Auth | AndroidX Biometric | 1.1.0 |
+| Annotation processing | KSP | 2.0.21-1.0.28 |
+
+### Testing libraries
+
+- JUnit 4
+- Mockito and Mockito Kotlin
+- Turbine
+- Robolectric
+- Compose UI Test
+
+### Android requirements
+
+- Min SDK: 28 (Android 9.0)
+- Target SDK: 36
+- Compile SDK: 36
+- Java/Kotlin bytecode target: 11
+- JDK used to run the build: 17 or later (required by AGP 8.13)
+
+---
+
+## Build instructions
 
 ### Prerequisites
 
-- **Android Studio** Hedgehog (2023.1.1) or later
-- **JDK** 11 or higher
-- **Android SDK** with API level 36
-- **Gradle** 8.13.1+ (included via wrapper)
+- Android Studio with Android SDK API 36
+- JDK 17 or later
+- Git
 
-### Setup Steps
+### Setup
 
-1. **Clone the repository**
+1. Clone the repository:
 
    ```bash
-   git clone https://github.com/yourusername/GesundMe.git
+   git clone https://github.com/n0ah-n0wa/GesundMe.git
    cd GesundMe
    ```
 
-2. **Open in Android Studio**
+2. Open the project in Android Studio and let Gradle sync. Create `local.properties` with your SDK path if Android Studio does not write it automatically:
 
-   - Launch Android Studio
-   - Select "Open an Existing Project"
-   - Navigate to the cloned directory
-
-3. **Sync Gradle**
-
-   - Android Studio will automatically sync Gradle
-   - Wait for dependencies to download
-
-4. **Build the project**
-
-   ```bash
-   ./gradlew build
+   ```properties
+   sdk.dir=/path/to/Android/sdk
    ```
 
-   Or use Android Studio's Build menu → "Make Project"
+3. Build a debug APK:
 
-5. **Run the app**
-   - Connect an Android device or start an emulator (API 28+)
-   - Click the "Run" button or press `Shift + F10`
+   ```bash
+   ./gradlew assembleDebug
+   ```
 
-### Build Variants
+   On Windows PowerShell:
 
-- **Debug**: Development build with debugging enabled
-- **Release**: Production build with ProGuard/R8 enabled
+   ```powershell
+   .\gradlew.bat assembleDebug
+   ```
 
-### Running Tests
+4. Install on a device or emulator running API 28 or later, or use Android Studio Run.
+
+### Build variants
+
+- **Debug**: debuggable build
+- **Release**: R8 minify and resource shrinking enabled
 
 ```bash
-# Run all unit tests
-./gradlew test
-
-# Run tests for a specific module
-./gradlew :app:testDebugUnitTest
-
-# Generate test coverage report
-./gradlew :app:testDebugUnitTest --continue
+./gradlew assembleRelease
 ```
 
----
+### Tests, formatting and lint
 
-## 📸 Screenshots
+```bash
+./gradlew ktlintCheck
+./gradlew testDebugUnitTest
+./gradlew lintDebug
+```
 
-> **Note**: Screenshots will be added once the UI is finalized.
+On Windows PowerShell:
 
-### Main Screen
+```powershell
+.\gradlew.bat ktlintCheck
+.\gradlew.bat testDebugUnitTest
+.\gradlew.bat lintDebug
+```
 
-<!-- ![Main Screen](screenshots/main_screen.png) -->
+To apply automatic Kotlin formatting locally:
 
-_Displays last recorded weight, recent entries list (latest 5), and quick access to add new entries or view all entries._
+```bash
+./gradlew ktlintFormat
+```
 
-### Add/Edit Weight Screen
+There is no JaCoCo coverage gate in this repository. Test results come from the Gradle unit-test, ktlint, and lint tasks above.
 
-<!-- ![Add Weight Screen](screenshots/add_weight_screen.png) -->
+### Continuous integration
 
-_Add/edit weight entry screen with date picker, time input, and weight entry fields. Supports past date selection and flexible decimal input._
+GitHub Actions workflow `.github/workflows/ci.yml` runs on pull requests and pushes to `main`. The job uses JDK 17, validates the Gradle wrapper, and runs these blocking checks:
 
-### Statistics Screen
+```bash
+./gradlew --no-daemon ktlintCheck
+./gradlew --no-daemon testDebugUnitTest
+./gradlew --no-daemon lintDebug
+./gradlew --no-daemon assembleDebug
+./gradlew --no-daemon assembleRelease
+```
 
-<!-- ![Statistics Screen](screenshots/statistics_screen.png) -->
-
-_Comprehensive statistics with period selection (Day, Week, Month, 6 Months, Year, Max), interactive charts, and detailed metrics including min/max, average, BMI, and weight changes._
-
-### Chart View
-
-<!-- ![Chart View](screenshots/chart_view.png) -->
-
-_Interactive weight trend chart with touch/drag support. Tap or drag to view specific date and weight values. Dates displayed in dd.mm format._
-
----
-
-## 🗺️ Roadmap
-
-### ✅ Completed (MVP v1.0)
-
-- [x] Clean Architecture implementation
-- [x] Weight entry CRUD operations
-- [x] Statistics calculation and display
-- [x] Interactive charts with Vico
-- [x] User settings (weight unit, height)
-- [x] Unit tests for domain layer
-- [x] Material 3 UI design
-- [x] Date picker dialog with calendar selection (year/month/day)
-- [x] Time input field with validation (00:00-23:59)
-- [x] Support for past date/time selection in weight entries
-- [x] Comma/period decimal separator support in weight input
-- [x] Enhanced chart interactivity with touch/drag tooltips
-- [x] Chart date format updated to dd.mm format
-- [x] Weight entries list view with edit/delete functionality
-- [x] Bottom navigation bar for main screens
-- [x] Recent entries preview on main screen
-- [x] "Max" period option for statistics (entire period)
-- [x] System UI insets handling (status bar, navigation bar)
-
-### 📋 Planned Features
-
-#### Short Term (v1.1 - v1.2)
-
-- [ ] **Export/Import** - CSV export and import functionality
-- [ ] **Weight Goals** - Set and track weight goals
-- [ ] **Reminders** - Daily/weekly weight entry reminders
-- [ ] **Dark Theme** - Complete dark mode support
-- [ ] **Widgets** - Home screen widgets for quick entry
-
-#### Medium Term (v2.0)
-
-- [ ] **Nutrition Tracking** - Log meals and calories
-- [ ] **Workout Planner** - Exercise routines and tracking
-- [ ] **Sleep Analysis** - Sleep quality and duration tracking
-- [ ] **Health Connect Integration** - Sync with Google Health Connect
-- [ ] **Wearable Support** - Integration with Wear OS devices
-
-#### Long Term (v3.0+)
-
-- [ ] **Cloud Sync** - Multi-device synchronization
-- [ ] **AI Trend Prediction** - ML-based weight trend forecasting
-- [ ] **Social Features** - Share progress with friends
-- [ ] **Web Dashboard** - React or KMP Compose Web interface
-- [ ] **Multi-language Support** - Internationalization
-
-### Architecture Enhancements
-
-- [ ] **Multi-module Architecture** - Split into feature modules
-- [ ] **Repository Pattern Expansion** - Remote data sources
-- [ ] **Caching Strategy** - Implement offline-first with sync
-- [ ] **Analytics** - User behavior tracking (privacy-focused)
+Unit-test, Android lint, and ktlint reports are uploaded as workflow artifacts.
 
 ---
 
-## 📁 Project Structure
+## Screenshots
+
+Screenshots are not checked in yet.
+
+### Home
+
+_Last recorded weight, recent entries, and actions to add an entry or open the full list._
+
+### Add/Edit weight
+
+_Weight field, day/month/year date wheels, and time input. Past dates are allowed; future timestamps are rejected._
+
+### Statistics
+
+_Period chips including Custom, summary metrics, and the interactive weight chart._
+
+### Settings
+
+_Measurement system, height, daily reminder, and optional app lock._
+
+---
+
+## Project structure
 
 ```
 app/
-├── src/
-│   ├── main/
-│   │   ├── java/com/n0wa/gesundme/
-│   │   │   ├── data/                    # Data Layer
-│   │   │   │   ├── datastore/          # DataStore implementation
-│   │   │   │   ├── local/              # Room database
-│   │   │   │   │   ├── dao/           # Data Access Objects
-│   │   │   │   │   ├── db/            # Database class
-│   │   │   │   │   ├── entity/        # Room entities
-│   │   │   │   │   └── migrations/    # Database migrations
-│   │   │   │   ├── mapper/            # Domain ↔ Entity mappers
-│   │   │   │   └── repository/       # Repository implementations
-│   │   │   ├── domain/                 # Domain Layer (Pure Kotlin)
-│   │   │   │   ├── model/             # Domain models
-│   │   │   │   ├── repository/        # Repository interfaces
-│   │   │   │   └── usecase/           # Use cases
-│   │   │   ├── di/                     # Dependency Injection
-│   │   │   │   ├── DatabaseModule.kt
-│   │   │   │   ├── RepositoryModule.kt
-│   │   │   │   └── UseCaseModule.kt
-│   │   │   ├── presentation/          # Presentation Layer
-│   │   │   │   ├── components/        # Reusable UI components
-│   │   │   │   ├── navigation/        # Navigation setup
-│   │   │   │   ├── screens/           # Screen composables
-│   │   │   │   ├── util/              # UI utilities
-│   │   │   │   └── viewmodel/         # ViewModels
-│   │   │   └── ui/                     # Theme and styling
-│   │   └── res/                        # Resources
-│   └── test/                           # Unit tests
-│       └── java/com/n0wa/gesundme/
-│           └── domain/usecase/        # Use case tests
-└── build.gradle.kts                   # Module build file
+├── schemas/                         Room schema export
+├── src/main/java/com/n0wa/gesundme/ Feature, core, domain, and data packages
+├── src/main/res/                    Resources, launcher icons, backup XML
+├── src/test/                        JVM unit and Compose tests
+└── build.gradle.kts
+gradle/libs.versions.toml            Version catalog
 ```
 
----
-
-## 🧪 Testing
-
-### Test Coverage
-
-The project maintains **≥30% test coverage** for the domain layer, focusing on business logic validation.
-
-### Running Tests
-
-```bash
-# Run all tests
-./gradlew test
-
-# Run with coverage
-./gradlew testDebugUnitTest jacocoTestReport
-```
-
-### Test Structure
-
-- **Unit Tests**: Domain use cases (JUnit + Mockito + Turbine)
-- **Integration Tests**: Repository implementations (planned)
-- **UI Tests**: Compose UI testing (planned)
+Launcher icons live under `app/src/main/res/mipmap-*` and `app/src/main/ic_launcher-playstore.png`.
 
 ---
 
-## 📝 Code Quality
-
-### Standards
-
-- ✅ **Clean Architecture** compliance
-- ✅ **SOLID Principles** adherence
-- ✅ **Kotlin Coding Conventions** followed
-- ✅ **No business logic in UI** files
-- ✅ **Pure domain layer** (no Android dependencies)
-- ✅ **Comprehensive documentation**
-
-### Linting
-
-The project uses Android Lint with strict rules. No linter errors or warnings.
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these guidelines:
+## Contributing
 
 1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+2. Create a feature branch
+3. Keep changes focused and add or update tests for behavior changes
+4. Open a pull request against the default branch
 
-### Code Style
-
-- Follow Kotlin coding conventions
-- Maintain Clean Architecture principles
-- Write unit tests for new use cases
-- Update documentation as needed
+Follow Kotlin official style (`kotlin.code.style=official`). Keep weight in kilograms, height in centimetres, and timestamps in epoch milliseconds.
 
 ---
 
----
-
-## 👤 Author
+## Author
 
 **Dmytro Kyselov**
 
@@ -472,16 +309,7 @@ Contributions are welcome! Please follow these guidelines:
 
 ---
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
-- **Vico Charts** - For the excellent Compose charting library
-- **Android Jetpack Team** - For Compose, Room, and other amazing libraries
-- **Clean Architecture** - Robert C. Martin for the architectural principles
-
----
-
-<div align="center">
-
-**Made with ❤️ using Kotlin and Jetpack Compose**
-
-</div>
+- [Vico](https://github.com/patrykandpatrick/vico) for Compose charts
+- Android Jetpack for Compose, Room, DataStore, and related libraries

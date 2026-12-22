@@ -8,9 +8,8 @@ import com.n0wa.gesundme.data.local.entity.WeightEntryEntity
 @Database(
     entities = [WeightEntryEntity::class],
     version = 1,
-    exportSchema = true
+    exportSchema = true,
 )
 abstract class GesundMeDatabase : RoomDatabase() {
     abstract fun weightDao(): WeightEntryDao
 }
-

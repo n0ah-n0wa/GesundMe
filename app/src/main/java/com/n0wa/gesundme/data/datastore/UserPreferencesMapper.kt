@@ -45,7 +45,7 @@ object UserPreferencesMapper {
             reminderHour = preferences[REMINDER_HOUR_KEY] ?: DEFAULT_REMINDER_HOUR,
             reminderMinute = preferences[REMINDER_MINUTE_KEY] ?: DEFAULT_REMINDER_MINUTE,
             privacyEnabled = preferences[PRIVACY_ENABLED_KEY] ?: DEFAULT_PRIVACY_ENABLED,
-            measurementSystem = measurementSystem
+            measurementSystem = measurementSystem,
         )
     }
 
@@ -74,11 +74,9 @@ object UserPreferencesMapper {
         }
     }
 
-    private fun inferFromLegacyWeightUnit(raw: String?): MeasurementSystem {
-        return if (raw == "LBS") {
-            MeasurementSystem.IMPERIAL
-        } else {
-            MeasurementSystem.METRIC
-        }
+    private fun inferFromLegacyWeightUnit(raw: String?): MeasurementSystem = if (raw == "LBS") {
+        MeasurementSystem.IMPERIAL
+    } else {
+        MeasurementSystem.METRIC
     }
 }

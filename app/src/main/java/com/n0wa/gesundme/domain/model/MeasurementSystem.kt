@@ -6,19 +6,16 @@ package com.n0wa.gesundme.domain.model
  */
 enum class MeasurementSystem {
     METRIC,
-    IMPERIAL;
+    IMPERIAL,
+    ;
 
-    fun toWeightUnit(): WeightUnit {
-        return when (this) {
-            METRIC -> WeightUnit.KG
-            IMPERIAL -> WeightUnit.LBS
-        }
+    fun toWeightUnit(): WeightUnit = when (this) {
+        METRIC -> WeightUnit.KG
+        IMPERIAL -> WeightUnit.LBS
     }
 }
 
-fun WeightUnit.toMeasurementSystem(): MeasurementSystem {
-    return when (this) {
-        WeightUnit.KG -> MeasurementSystem.METRIC
-        WeightUnit.LBS -> MeasurementSystem.IMPERIAL
-    }
+fun WeightUnit.toMeasurementSystem(): MeasurementSystem = when (this) {
+    WeightUnit.KG -> MeasurementSystem.METRIC
+    WeightUnit.LBS -> MeasurementSystem.IMPERIAL
 }

@@ -38,7 +38,7 @@ class MeasurementConversionsTest {
             Double.POSITIVE_INFINITY,
             Double.NEGATIVE_INFINITY,
             0.0,
-            -1.0
+            -1.0,
         )
         invalid.forEach { value ->
             assertNull(MeasurementConversions.kilogramsToPounds(value))
@@ -96,13 +96,13 @@ class MeasurementConversionsTest {
         assertEquals(
             70.0 * 2.2046226218,
             MeasurementConversions.kilogramsToDisplayWeight(70.0, MeasurementSystem.IMPERIAL)!!,
-            1e-12
+            1e-12,
         )
         assertEquals(81.2, MeasurementConversions.displayWeightToKilograms(81.2, MeasurementSystem.METRIC)!!, 0.0)
         assertEquals(
             154.3 / 2.2046226218,
             MeasurementConversions.displayWeightToKilograms(154.3, MeasurementSystem.IMPERIAL)!!,
-            1e-12
+            1e-12,
         )
     }
 
@@ -112,7 +112,7 @@ class MeasurementConversionsTest {
         assertEquals(
             -1.5 * 2.2046226218,
             MeasurementConversions.kilogramsDeltaToDisplay(-1.5, MeasurementSystem.IMPERIAL)!!,
-            1e-12
+            1e-12,
         )
         assertNull(MeasurementConversions.kilogramsDeltaToDisplay(Double.NaN, MeasurementSystem.METRIC))
     }

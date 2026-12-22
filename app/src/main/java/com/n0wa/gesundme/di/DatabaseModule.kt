@@ -17,21 +17,12 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideDatabase(
-        @ApplicationContext context: Context
-    ): GesundMeDatabase {
-        return Room.databaseBuilder(
-            context,
-            GesundMeDatabase::class.java,
-            "gesundme_database"
-        ).build()
-    }
+    fun provideDatabase(@ApplicationContext context: Context): GesundMeDatabase = Room.databaseBuilder(
+        context,
+        GesundMeDatabase::class.java,
+        "gesundme_database",
+    ).build()
 
     @Provides
-    fun provideWeightEntryDao(
-        database: GesundMeDatabase
-    ): WeightEntryDao {
-        return database.weightDao()
-    }
+    fun provideWeightEntryDao(database: GesundMeDatabase): WeightEntryDao = database.weightDao()
 }
-

@@ -30,7 +30,7 @@ class ValidateWeightEntryUseCaseTest {
         val result = useCase(
             weight = "70,5",
             dateMillis = now - 60_000,
-            timeMillis = now - 60_000
+            timeMillis = now - 60_000,
         )
         assertTrue(result is ValidationResult.Valid)
     }

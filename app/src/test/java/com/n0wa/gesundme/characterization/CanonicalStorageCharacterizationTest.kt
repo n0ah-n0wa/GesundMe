@@ -60,12 +60,12 @@ class CanonicalStorageCharacterizationTest {
         assertEquals(newYear2024UtcMillis, entry.timestamp)
         assertEquals(
             Instant.ofEpochMilli(entry.timestamp),
-            Instant.parse("2024-01-01T00:00:00Z")
+            Instant.parse("2024-01-01T00:00:00Z"),
         )
         assertEquals(TestTime.FIXED_EPOCH_MILLIS, TestTime.FIXED_INSTANT.toEpochMilli())
         assertEquals(
             Instant.ofEpochMilli(TestTime.utcEpochMillis(2026, 6, 15, 12)),
-            TestTime.FIXED_INSTANT
+            TestTime.FIXED_INSTANT,
         )
     }
 
@@ -74,7 +74,7 @@ class CanonicalStorageCharacterizationTest {
         val entry = TestData.weightEntry(
             id = 42L,
             timestamp = TestTime.FIXED_EPOCH_MILLIS,
-            weightKg = 81.2f
+            weightKg = 81.2f,
         )
 
         val entity = entry.toEntity()
@@ -104,7 +104,7 @@ class CanonicalStorageCharacterizationTest {
         val candidates = listOf(
             File(relativePath),
             File("app/$relativePath"),
-            File("../app/$relativePath")
+            File("../app/$relativePath"),
         )
         return candidates.firstOrNull { it.isFile }
             ?: error("Generated Room version-1 schema was not found")

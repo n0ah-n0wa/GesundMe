@@ -3,7 +3,6 @@ package com.n0wa.gesundme.domain.usecase
 import com.n0wa.gesundme.domain.model.WeightEntry
 import com.n0wa.gesundme.domain.repository.WeightRepository
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.mock
@@ -27,7 +26,7 @@ class AddWeightEntryUseCaseTest {
         val entry = WeightEntry(
             id = 1L,
             timestamp = 1234567890L,
-            weightKg = 70.5f
+            weightKg = 70.5f,
         )
 
         // When
@@ -44,7 +43,7 @@ class AddWeightEntryUseCaseTest {
         val entry = WeightEntry(
             id = 0L,
             timestamp = System.currentTimeMillis(),
-            weightKg = 65.0f
+            weightKg = 65.0f,
         )
 
         // When
@@ -54,4 +53,3 @@ class AddWeightEntryUseCaseTest {
         verify(repository).add(entry)
     }
 }
-

@@ -30,8 +30,8 @@ class UserPreferencesMapperTest {
         val settings = UserPreferencesMapper.read(
             preferencesOf(
                 UserPreferencesMapper.WEIGHT_UNIT_KEY to "KG",
-                UserPreferencesMapper.HEIGHT_CM_KEY to 183
-            )
+                UserPreferencesMapper.HEIGHT_CM_KEY to 183,
+            ),
         )
 
         assertEquals(MeasurementSystem.METRIC, settings.measurementSystem)
@@ -44,8 +44,8 @@ class UserPreferencesMapperTest {
         val settings = UserPreferencesMapper.read(
             preferencesOf(
                 UserPreferencesMapper.WEIGHT_UNIT_KEY to "LBS",
-                UserPreferencesMapper.HEIGHT_CM_KEY to 165
-            )
+                UserPreferencesMapper.HEIGHT_CM_KEY to 165,
+            ),
         )
 
         assertEquals(MeasurementSystem.IMPERIAL, settings.measurementSystem)
@@ -59,8 +59,8 @@ class UserPreferencesMapperTest {
             preferencesOf(
                 UserPreferencesMapper.MEASUREMENT_SYSTEM_KEY to "METRIC",
                 UserPreferencesMapper.WEIGHT_UNIT_KEY to "LBS",
-                UserPreferencesMapper.HEIGHT_CM_KEY to 171
-            )
+                UserPreferencesMapper.HEIGHT_CM_KEY to 171,
+            ),
         )
 
         assertEquals(MeasurementSystem.METRIC, settings.measurementSystem)
@@ -73,8 +73,8 @@ class UserPreferencesMapperTest {
         val settings = UserPreferencesMapper.read(
             preferencesOf(
                 UserPreferencesMapper.WEIGHT_UNIT_KEY to "STONE",
-                UserPreferencesMapper.HEIGHT_CM_KEY to 170
-            )
+                UserPreferencesMapper.HEIGHT_CM_KEY to 170,
+            ),
         )
 
         assertEquals(MeasurementSystem.METRIC, settings.measurementSystem)
@@ -86,8 +86,8 @@ class UserPreferencesMapperTest {
         val settings = UserPreferencesMapper.read(
             preferencesOf(
                 UserPreferencesMapper.MEASUREMENT_SYSTEM_KEY to "CUSTOM",
-                UserPreferencesMapper.WEIGHT_UNIT_KEY to "LBS"
-            )
+                UserPreferencesMapper.WEIGHT_UNIT_KEY to "LBS",
+            ),
         )
 
         assertEquals(MeasurementSystem.IMPERIAL, settings.measurementSystem)
@@ -103,8 +103,8 @@ class UserPreferencesMapperTest {
                 UserPreferencesMapper.REMINDER_ENABLED_KEY to true,
                 UserPreferencesMapper.REMINDER_HOUR_KEY to 21,
                 UserPreferencesMapper.REMINDER_MINUTE_KEY to 45,
-                UserPreferencesMapper.PRIVACY_ENABLED_KEY to true
-            )
+                UserPreferencesMapper.PRIVACY_ENABLED_KEY to true,
+            ),
         )
 
         assertEquals(180, settings.heightCm)
@@ -123,7 +123,7 @@ class UserPreferencesMapperTest {
             UserPreferencesMapper.REMINDER_ENABLED_KEY to true,
             UserPreferencesMapper.REMINDER_HOUR_KEY to 7,
             UserPreferencesMapper.REMINDER_MINUTE_KEY to 15,
-            UserPreferencesMapper.PRIVACY_ENABLED_KEY to true
+            UserPreferencesMapper.PRIVACY_ENABLED_KEY to true,
         )
 
         UserPreferencesMapper.write(
@@ -135,8 +135,8 @@ class UserPreferencesMapperTest {
                 reminderHour = 7,
                 reminderMinute = 15,
                 privacyEnabled = true,
-                measurementSystem = MeasurementSystem.METRIC
-            )
+                measurementSystem = MeasurementSystem.METRIC,
+            ),
         )
 
         assertEquals("METRIC", mutable[UserPreferencesMapper.MEASUREMENT_SYSTEM_KEY])
@@ -156,7 +156,7 @@ class UserPreferencesMapperTest {
             UserPreferencesMapper.REMINDER_ENABLED_KEY to true,
             UserPreferencesMapper.REMINDER_HOUR_KEY to 21,
             UserPreferencesMapper.REMINDER_MINUTE_KEY to 45,
-            UserPreferencesMapper.PRIVACY_ENABLED_KEY to true
+            UserPreferencesMapper.PRIVACY_ENABLED_KEY to true,
         )
 
         UserPreferencesMapper.write(
@@ -168,8 +168,8 @@ class UserPreferencesMapperTest {
                 reminderHour = 21,
                 reminderMinute = 45,
                 privacyEnabled = true,
-                measurementSystem = MeasurementSystem.IMPERIAL
-            )
+                measurementSystem = MeasurementSystem.IMPERIAL,
+            ),
         )
 
         val reloaded = UserPreferencesMapper.read(mutable)

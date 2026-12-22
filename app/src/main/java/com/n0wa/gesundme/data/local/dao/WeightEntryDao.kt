@@ -35,4 +35,3 @@ interface WeightEntryDao {
     @Query("SELECT EXISTS(SELECT 1 FROM weight_entries WHERE timestamp >= :startInclusive AND timestamp < :endExclusive)")
     suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean
 }
-

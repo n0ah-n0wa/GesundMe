@@ -12,16 +12,8 @@ object TestTime {
     val FIXED_INSTANT: Instant = Instant.parse("2026-06-15T12:00:00Z")
     val FIXED_EPOCH_MILLIS: Long = FIXED_INSTANT.toEpochMilli()
 
-    fun utcEpochMillis(
-        year: Int,
-        month: Int,
-        day: Int,
-        hour: Int = 0,
-        minute: Int = 0,
-        second: Int = 0
-    ): Long {
-        return LocalDateTime.of(year, month, day, hour, minute, second)
+    fun utcEpochMillis(year: Int, month: Int, day: Int, hour: Int = 0, minute: Int = 0, second: Int = 0): Long =
+        LocalDateTime.of(year, month, day, hour, minute, second)
             .toInstant(ZoneOffset.UTC)
             .toEpochMilli()
-    }
 }

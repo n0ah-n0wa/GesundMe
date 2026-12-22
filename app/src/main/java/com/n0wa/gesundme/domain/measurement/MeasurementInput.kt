@@ -11,9 +11,7 @@ package com.n0wa.gesundme.domain.measurement
  * - Locale-specific grouping separators are not applied here.
  */
 object MeasurementInput {
-    fun normalizeDecimalSeparator(raw: String): String {
-        return raw.trim().replace(',', '.')
-    }
+    fun normalizeDecimalSeparator(raw: String): String = raw.trim().replace(',', '.')
 
     fun parseDecimal(raw: String): Double? {
         val normalized = normalizeDecimalSeparator(raw)
@@ -23,9 +21,7 @@ object MeasurementInput {
         return value.takeIf { it.isFinite() }
     }
 
-    fun parsePositiveDecimal(raw: String): Double? {
-        return parseDecimal(raw)?.takeIf { MeasurementConversions.isFinitePositive(it) }
-    }
+    fun parsePositiveDecimal(raw: String): Double? = parseDecimal(raw)?.takeIf { MeasurementConversions.isFinitePositive(it) }
 
     fun parsePositiveWeight(raw: String): Double? = parsePositiveDecimal(raw)
 
@@ -52,11 +48,7 @@ object MeasurementInput {
         return MeasurementConversions.imperialHeightToCanonicalCm(height.feet, height.inches)
     }
 
-    fun formatDecimal(
-        value: Double,
-        fractionDigits: Int = 1,
-        decimalSeparator: Char = '.'
-    ): String? {
+    fun formatDecimal(value: Double, fractionDigits: Int = 1, decimalSeparator: Char = '.'): String? {
         if (!value.isFinite() || fractionDigits < 0) return null
         if (decimalSeparator != '.' && decimalSeparator != ',') return null
         val formatted = String.format(java.util.Locale.US, "%.${fractionDigits}f", value)
@@ -71,12 +63,10 @@ object MeasurementInput {
     fun formatDecimalForLocale(
         value: Double,
         fractionDigits: Int = MeasurementConversions.DISPLAY_FRACTION_DIGITS,
-        locale: java.util.Locale = java.util.Locale.getDefault()
-    ): String? {
-        return formatDecimal(
-            value = value,
-            fractionDigits = fractionDigits,
-            decimalSeparator = localeDecimalSeparator(locale)
-        )
-    }
+        locale: java.util.Locale = java.util.Locale.getDefault(),
+    ): String? = formatDecimal(
+        value = value,
+        fractionDigits = fractionDigits,
+        decimalSeparator = localeDecimalSeparator(locale),
+    )
 }

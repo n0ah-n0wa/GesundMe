@@ -1,19 +1,29 @@
 *.iml
 .gradle
 /local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+local.properties
 .DS_Store
 /build
+**/build/
 /captures
 .externalNativeBuild
 .cxx
-local.properties
+
+# Local IDE state. Keep only shared code style and inspection settings.
+/.idea/*
+!/.idea/codeStyles/
+!/.idea/codeStyles/**
+!/.idea/inspectionProfiles/
+!/.idea/inspectionProfiles/**
+
+# Kotlin/Gradle caches and local diagnostic logs
+.kotlin/
+/.kotlin/
+build_error.txt
+build_errors.txt
+build_output.txt
+
+# Uncommitted refactoring playbooks
 IMPLEMENTATION_PROMPTS.md
 AUDIT_REPORT.md
 TECHNICAL_SPECIFICATION.md
-/.kotlin/errors

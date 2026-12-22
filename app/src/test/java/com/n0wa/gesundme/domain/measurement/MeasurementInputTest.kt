@@ -28,7 +28,7 @@ class MeasurementInputTest {
             "0",
             "0.0",
             "-4.5",
-            "-4,5"
+            "-4,5",
         )
         invalid.forEach { raw ->
             assertNull("Expected rejection for '$raw'", MeasurementInput.parsePositiveWeight(raw))

@@ -1,9 +1,9 @@
 package com.n0wa.gesundme.domain.usecase
 
+import app.cash.turbine.test
 import com.n0wa.gesundme.domain.model.UserSettings
 import com.n0wa.gesundme.domain.model.WeightUnit
 import com.n0wa.gesundme.domain.repository.SettingsRepository
-import app.cash.turbine.test
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -77,4 +77,3 @@ class GetUserSettingsUseCaseTest {
         }
     }
 }
-
