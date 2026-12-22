@@ -18,7 +18,7 @@ The Gradle build includes only `:app`.
 
 - Root project name is `GesundMe`.
 - `settings.gradle.kts` contains `include(":app")` and no other modules.
-- Application id and namespace are `com.n0wa.gesundme`.
+- The namespace and release application id are `com.n0wa.gesundme`. The debug build type adds the suffix `.debug`.
 - Shared Gradle versions live in `gradle/libs.versions.toml`. Module-specific Android, Compose, Room, Hilt, and test dependencies are declared in `app/build.gradle.kts`.
 - The ktlint plugin is applied at the root and on `:app`.
 

@@ -159,3 +159,50 @@ P1 items implemented in this refactor include custom range, date wheels, Metric/
 ## Conclusion
 
 Local unit tests, lint, debug/release builds, connected sample instrumentation, and an API 37 emulator pass support the refactored weight, statistics, chart, settings, and reminder flows. Canonical kilogram/centimetre storage and version-1 Room preservation are backed by tests and an on-emulator database read. GitHub CI is not yet green because it has not been run. Physical-device and Play acceptance testing were not performed.
+
+---
+
+## Addendum — 22 December 2026, 02:52 +01:00
+
+This addendum records later merge and CI facts. It does not rewrite the historical report above. The original capture remains 21 December 2026, 14:55 +01:00. The original branch, dirty working tree, uncommitted workflow, and "GitHub CI was not run" statements describe that pre-merge state. They were accurate at capture time.
+
+The original local results are unchanged: 244 unit tests passing after a forced rerun, lint 0 errors and 66 warnings, successful debug and unsigned release assemblies, and the API 37 emulator details recorded above.
+
+### Refactor merge
+
+Verified on 22 December 2026:
+
+- Final refactor commit: `84da63a5cf10c1562524cfae4db4a78a43e94934` (`chore(refactor): complete architecture cleanup, CI, and final QA`)
+- [PR #7](https://github.com/n0ah-n0wa/GesundMe/pull/7) was merged at 2026-12-22T00:38:30Z
+- Merge commit on `main`: `a0f8f982752dec7e27f0dee9bb2416537e71ad05`
+
+### GitHub Actions after the refactor merge
+
+These runs were verified from the GitHub Actions API. A successful Actions build is not physical-device validation.
+
+| Run | Event | SHA | Result |
+|---|---|---|---|
+| [50930098232](https://github.com/n0ah-n0wa/GesundMe/actions/runs/50930098232) | `pull_request` | `84da63a5cf10c1562524cfae4db4a78a43e94934` | Success. Formatting, unit tests, Android lint, debug assembly, and release assembly steps succeeded. |
+| [50936985902](https://github.com/n0ah-n0wa/GesundMe/actions/runs/50936985902) | `push` to `main` | `a0f8f982752dec7e27f0dee9bb2416537e71ad05` | Success. Formatting, unit tests, Android lint, debug assembly, and release assembly steps succeeded. |
+
+### Later repository state at addendum time
+
+Current local HEAD differs from the PR #7 merge baseline:
+
+- Local branch: `refactor/gesundme-stability-and-ux`
+- Local HEAD: `2768e1d7c361a86341fd9e2357d68d040a3f4047` (`docs(engineering): document persistence, time, reminders, and privacy`)
+- GitHub `main` at addendum time: `083409d304df90abfa5ec9d4b63e4c42c1e25f86` (`Merge pull request #8 from n0ah-n0wa/refactor/gesundme-stability-and-ux`)
+- [PR #8](https://github.com/n0ah-n0wa/GesundMe/pull/8) was merged at 2026-12-22T01:48:58Z from head `71ca28f3545a630e434cfb79bccde81c6d983572`
+
+Later CI verified at addendum time:
+
+| Run | Event | SHA | Result |
+|---|---|---|---|
+| [50946625408](https://github.com/n0ah-n0wa/GesundMe/actions/runs/50946625408) | `pull_request` | `71ca28f3545a630e434cfb79bccde81c6d983572` | Success |
+| [50948094216](https://github.com/n0ah-n0wa/GesundMe/actions/runs/50948094216) | `push` to `main` | `083409d304df90abfa5ec9d4b63e4c42c1e25f86` | In progress. Formatting, unit tests, lint, and debug assembly had succeeded; release assembly was still running. This addendum does not call that run successful. |
+
+Local HEAD `2768e1d` is a later documentation commit on the refactor branch. No GitHub Actions run for that SHA was present in the verified run list at addendum time.
+
+### Device and Play status
+
+At the time of this addendum, the owner had not supplied later evidence of physical-device testing or Google Play acceptance testing. Those remained unperformed. The historical emulator record above is unchanged.

@@ -44,6 +44,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -82,6 +86,28 @@ ktlint {
         reporter(org.jlleitschuh.gradle.ktlint.reporter.ReporterType.PLAIN)
         reporter(org.jlleitschuh.gradle.ktlint.reporter.ReporterType.CHECKSTYLE)
     }
+}
+
+val robolectricSdk34 = configurations.create("robolectricSdk34") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+val robolectricSdk35 = configurations.create("robolectricSdk35") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+}
+val robolectricLibsDir = layout.buildDirectory.dir("robolectric-libs")
+val copyRobolectricLibs = tasks.register<Copy>("copyRobolectricLibs") {
+    from(robolectricSdk34, robolectricSdk35)
+    into(robolectricLibsDir)
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(copyRobolectricLibs)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricLibsDir.get().asFile.absolutePath)
 }
 
 dependencies {
@@ -137,6 +163,10 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockito.core)
     testImplementation(libs.robolectric)
+    // Robolectric downloads these SDK runtimes from Maven Central during tests.
+    // Resolving them with Gradle lets CI reuse the Gradle cache and avoids HTTP 429s.
+    "robolectricSdk34"(libs.robolectric.android.all.instrumented.sdk34)
+    "robolectricSdk35"(libs.robolectric.android.all.instrumented.sdk35)
     testImplementation(libs.androidx.junit)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
