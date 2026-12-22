@@ -23,6 +23,8 @@ turbine = "1.1.0"
 workManager = "2.9.1"
 biometric = "1.1.0"
 robolectric = "4.14.1"
+robolectricAndroidAllInstrumentedSdk34 = "14-robolectric-10818077-i7"
+robolectricAndroidAllInstrumentedSdk35 = "15-robolectric-12650502-i7"
 ktlint = "14.2.0"
 
 [libraries]
@@ -84,6 +86,8 @@ mockito-inline = { group = "org.mockito", name = "mockito-inline", version.ref =
 mockito-kotlin = { group = "org.mockito.kotlin", name = "mockito-kotlin", version.ref = "mockitoKotlin" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+robolectric-android-all-instrumented-sdk34 = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroidAllInstrumentedSdk34" }
+robolectric-android-all-instrumented-sdk35 = { group = "org.robolectric", name = "android-all-instrumented", version.ref = "robolectricAndroidAllInstrumentedSdk35" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -1,244 +1,214 @@
 # GesundMe
 
-<div align="center">
+GesundMe is an Android weight tracker built with Kotlin and Jetpack Compose. It records weight history, shows statistics, and can send a daily reminder. The app has no application-managed account, backend, or sync service.
 
-**A local Android weight tracker built with Jetpack Compose**
-
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-blue.svg)](https://kotlinlang.org/)
-[![Android](https://img.shields.io/badge/Android-9%2B-green.svg)](https://www.android.com/)
-[![Compose](https://img.shields.io/badge/Compose-2024.09.00-orange.svg)](https://developer.android.com/jetpack/compose)
 [![CI](https://github.com/n0ah-n0wa/GesundMe/actions/workflows/ci.yml/badge.svg)](https://github.com/n0ah-n0wa/GesundMe/actions/workflows/ci.yml)
 
-</div>
+## At a glance
 
----
+| Fact | Current value |
+|---|---|
+| Platform | Android app, `minSdk` 28 |
+| Language / UI | Kotlin 2.0.21, Jetpack Compose, Material 3 |
+| Modules | One Gradle module, `:app` |
+| Design | Local-first storage in Room, Preferences DataStore, and a reminder SharedPreferences file |
+| Canonical units | Weight in kilograms, height in centimetres, timestamps in Unix epoch milliseconds |
 
-## Introduction
+The app can run without an app-owned network client. Android Auto Backup is currently enabled, so platform backup or device transfer may still copy app data. See [Privacy and backup](#data-handling-privacy-and-backup).
 
-**GesundMe** is an offline Android app for recording body weight, reviewing history, and viewing statistics. Data stays on the device in Room and Preferences DataStore. There is no account, backend, or cloud sync.
-
-The app is a single Gradle module (`:app`) organized by feature, with a domain layer for business rules and a data layer for persistence.
-
-### Highlights
-
-- Jetpack Compose and Material 3 UI with a fixed GesundMe color palette
-- Weight history stored locally with Room
-- Metric and imperial display, with canonical storage in kilograms and centimetres
-- Daily reminders scheduled with inexact `AlarmManager.setWindow()`
-- Unit, ViewModel, and Compose tests for the current feature set
-
----
-
-## Current features
+## Features
 
 ### Weight entries
 
-- Add a weight entry for the current time or a past date and time
-- Edit weight, date, and time of an existing entry
-- Delete an entry after confirmation
-- Browse the full history and a recent-entries preview on Home
-- Multiple entries per day
-- Validation that rejects non-positive weights and future timestamps
-- Day / month / year wheel date picker with month-length and leap-year clamping
-- Manual time entry in `HH:mm` form
-- Comma or period as the decimal separator (`81,2` or `81.2`)
+- Add a weight for the current time or a past date and time
+- Edit or delete an existing entry
+- Browse recent entries on Home and the full history list
+- Keep multiple entries on the same day
+- Reject non-positive weights and future timestamps
+- Enter weight with a comma or period decimal separator
 
-### Statistics and charts
+### Statistics
 
-- Periods: Day, Week, Month (default), 6 Months, Year, Max, and a custom start/end range
+- Periods: Day, Week, Month, 6 Months, Year, Max, and a custom date range
 - Minimum, maximum, average, BMI from stored height, change versus the previous period, and total change
-- Interactive Vico chart with min/max markers, average line, and tap/drag selection
-- Chart values follow the selected weight unit
+- Line chart with elapsed-time spacing, an average line when more than one entry is present, and tap or drag selection
 
 ### Settings and privacy
 
-- Metric or imperial measurement system
-- Height in centimetres, or feet and inches, stored internally as centimetres
-- Daily reminder enablement and time
+- Metric or imperial display; stored values stay in kilograms and centimetres
+- Height in centimetres, or feet and inches
 - Optional app lock using biometric or device-credential authentication
-- Settings persisted in Preferences DataStore
+- Settings stored in Preferences DataStore
+
+The app lock gates the UI. It does not encrypt the database.
 
 ### Reminders
 
-- Daily reminder using inexact `AlarmManager.setWindow()` with a 15-minute window
-- Reschedule after reboot, time/time-zone/date changes, and app updates
+- Daily reminder scheduled with inexact `AlarmManager.setWindow`
+- Requested delivery window of 15 minutes; this is a request, not a delivery guarantee
+- Reschedule after reboot, time, timezone, date change, and app update
 - Notification permission request on Android 13+
 - No exact-alarm permission
 
-### Navigation and presentation
-
-- Bottom navigation for Home, Statistics, and Settings
-- System bar inset handling
-- Light and dark themes using the GesundMe palette; dynamic wallpaper colors are off by default
-
----
-
 ## Deferred features
 
-These are **not implemented**. They may be considered later, but they are outside the current app:
+These are not implemented:
 
 - Nutrition, calorie, or meal tracking
 - Workout or exercise tracking
 - Health Connect or wearable sync
-- Cloud sync, accounts, remote APIs, or a web dashboard
+- Accounts, remote APIs, cloud sync, or a web dashboard
 - Home-screen widgets, CSV import/export, and social features
 
----
+## Screenshots
+
+No application screenshots are checked in. Screenshots will be added after physical-device verification.
 
 ## Architecture
 
-GesundMe keeps Clean Architecture boundaries inside one Android module:
+GesundMe is one Gradle module. The boxes below are packages inside `:app`, not separate modules. `domain` has no Android framework imports.
 
-```
-UI (Compose + ViewModels)
-        │
-        ▼
-Domain (use cases, models, repository interfaces)
-        │
-        ▼
-Data (Room, DataStore, repository implementations)
-```
+```mermaid
+flowchart TB
+    subgraph appModule [":app single Gradle module"]
+        ui[feature screens and ViewModels]
+        nav[navigation]
+        domain[domain use cases and models]
+        data[data repositories]
+        core[core time notification design security]
+        di[di Hilt modules]
+        room[(Room)]
+        store[(DataStore)]
+        prefs[(SharedPreferences)]
+    end
 
-ViewModels receive explicit use cases through Hilt constructor injection. There is no shared `UseCases` container.
-
-### Package layout
-
-```
-app/src/main/java/com/n0wa/gesundme/
-├── app/                      Application and MainActivity
-├── navigation/               Routes, NavGraph, root scaffold
-├── feature/home/             Home screen and ViewModel
-├── feature/weightentry/      Add/edit entry, date wheels, time input
-├── feature/statistics/       Periods, custom range, chart
-├── feature/settings/         Units, height, reminders, privacy
-├── feature/entries/          Full weight-entry list
-├── core/design/              Theme tokens, cards, formatters
-├── core/notification/        Reminder scheduling and delivery
-├── core/time/                Clock, ranges, reminder occurrence math
-├── core/security/            Biometric / device-credential helper
-├── domain/                   Models, repository interfaces, use cases
-├── data/                     Room, DataStore, mappers, repositories
-└── di/                       Hilt modules (database, repositories, time)
+    nav --> ui
+    ui --> domain
+    ui --> core
+    data --> domain
+    di --> data
+    di --> core
+    di --> domain
+    data --> room
+    data --> store
+    core --> prefs
 ```
 
-Canonical storage:
+ViewModels receive use cases through Hilt constructor injection. Details: [architecture overview](docs/architecture/overview.md), [package map](docs/architecture/package-map.md), [ADR index](docs/architecture/decisions/README.md).
 
-- Weight: `Float` kilograms
-- Height: `Int` centimetres
-- Timestamps: Unix epoch milliseconds
+Packages: `feature/home`, `feature/weightentry`, `feature/statistics`, `feature/settings`, `feature/entries`, `core/design`, `core/notification`, `core/time`, `core/security`, `domain`, `data`, `di`, `navigation`.
 
-Room schema export is enabled. The checked-in schema is `app/schemas/com.n0wa.gesundme.data.local.db.GesundMeDatabase/1.json`. Database version remains 1.
+### Saving a weight entry
 
----
+```mermaid
+sequenceDiagram
+    participant Screen as AddEditWeightScreen
+    participant VM as AddEditWeightViewModel
+    participant Validate as ValidateWeightEntryUseCase
+    participant UseCase as Add or Update use case
+    participant Repo as WeightRepository
+    participant Dao as WeightEntryDao
+
+    Screen->>VM: saveEntry()
+    VM->>Validate: validate weight, date, time
+    Validate-->>VM: Valid or Invalid
+    VM->>UseCase: persist canonical kilograms and epoch millis
+    UseCase->>Repo: add or update
+    Repo->>Dao: insert or update
+    Dao-->>VM: persistence finished
+    VM-->>Screen: Saved
+```
+
+The screen navigates back only after `Saved`. Other flows, including statistics refresh and reminder delivery, are in the [architecture overview](docs/architecture/overview.md).
+
+## Engineering notes
+
+- Canonical storage and Room version 1: [data and measurements](docs/engineering/data-and-measurements.md), [ADR-0003](docs/architecture/decisions/ADR-0003-canonical-measurement-storage.md)
+- Half-open time ranges, statistics formulas, and chart axes: [time, statistics, and charts](docs/engineering/time-statistics-and-charts.md)
+- Inexact reminders: [reminders](docs/engineering/reminders.md), [ADR-0006](docs/architecture/decisions/ADR-0006-inexact-daily-reminder-scheduling.md)
+- Backup policy is still an owner decision: [privacy and backup](docs/engineering/privacy-and-backup.md), [ADR-0009](docs/architecture/decisions/ADR-0009-android-backup-and-user-data-privacy.md)
 
 ## Tech stack
 
-| Category | Technology | Version |
-| --- | --- | --- |
-| Language | Kotlin | 2.0.21 |
-| Android Gradle Plugin | AGP | 8.13.2 |
-| Gradle wrapper | Gradle | 8.13 |
-| UI | Jetpack Compose BOM | 2024.09.00 |
-| Design | Material 3 | via Compose BOM |
-| DI | Hilt | 2.51.1 |
-| Database | Room | 2.6.1 |
-| Preferences | DataStore | 1.1.1 |
-| Async | Coroutines + Flow | 1.9.0 |
-| Charts | Vico | 1.13.0 |
-| Auth | AndroidX Biometric | 1.1.0 |
-| Annotation processing | KSP | 2.0.21-1.0.28 |
+Versions come from [`gradle/libs.versions.toml`](gradle/libs.versions.toml) and [`gradle/wrapper/gradle-wrapper.properties`](gradle/wrapper/gradle-wrapper.properties).
 
-### Testing libraries
+| Component | Version |
+|---|---|
+| Kotlin | 2.0.21 |
+| Android Gradle Plugin | 8.13.2 |
+| Gradle wrapper | 8.13 |
+| Compose BOM | 2024.09.00 |
+| Hilt | 2.51.1 |
+| Room | 2.6.1 |
+| DataStore | 1.1.1 |
+| Coroutines | 1.9.0 |
+| Vico | 1.13.0 |
+| AndroidX Biometric | 1.1.0 |
+| KSP | 2.0.21-1.0.28 |
+| ktlint Gradle plugin | 14.2.0 |
 
-- JUnit 4
-- Mockito and Mockito Kotlin
-- Turbine
-- Robolectric
-- Compose UI Test
+| Android / toolchain | Value |
+|---|---|
+| `minSdk` | 28 |
+| `targetSdk` | 36 |
+| `compileSdk` | 36 |
+| Java/Kotlin bytecode target | 11 |
+| JDK used to run the build | 17 or later |
 
-### Android requirements
+## Build
 
-- Min SDK: 28 (Android 9.0)
-- Target SDK: 36
-- Compile SDK: 36
-- Java/Kotlin bytecode target: 11
-- JDK used to run the build: 17 or later (required by AGP 8.13)
-
----
-
-## Build instructions
-
-### Prerequisites
-
-- Android Studio with Android SDK API 36
-- JDK 17 or later
-- Git
-
-### Setup
-
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/n0ah-n0wa/GesundMe.git
-   cd GesundMe
-   ```
-
-2. Open the project in Android Studio and let Gradle sync. Create `local.properties` with your SDK path if Android Studio does not write it automatically:
-
-   ```properties
-   sdk.dir=/path/to/Android/sdk
-   ```
-
-3. Build a debug APK:
-
-   ```bash
-   ./gradlew assembleDebug
-   ```
-
-   On Windows PowerShell:
-
-   ```powershell
-   .\gradlew.bat assembleDebug
-   ```
-
-4. Install on a device or emulator running API 28 or later, or use Android Studio Run.
-
-### Build variants
-
-- **Debug**: debuggable build
-- **Release**: R8 minify and resource shrinking enabled
+Prerequisites: Git, JDK 17 or later, Android SDK Platform 36.
 
 ```bash
+git clone https://github.com/n0ah-n0wa/GesundMe.git
+cd GesundMe
+```
+
+Open the project in Android Studio and let Gradle sync. If `local.properties` is missing, create it with your SDK path. Do not commit that file.
+
+Unix:
+
+```bash
+./gradlew assembleDebug
 ./gradlew assembleRelease
 ```
 
-### Tests, formatting and lint
+Windows PowerShell:
+
+```powershell
+.\gradlew.bat assembleDebug
+.\gradlew.bat assembleRelease
+```
+
+Debug builds are debuggable. Release builds enable R8 minify and resource shrinking. There is no signing configuration, so `assembleRelease` produces an unsigned APK.
+
+Install on a device or emulator running API 28 or later, or use Android Studio Run.
+
+## Test, lint, and format
+
+Unix:
 
 ```bash
 ./gradlew ktlintCheck
+./gradlew ktlintFormat
 ./gradlew testDebugUnitTest
 ./gradlew lintDebug
 ```
 
-On Windows PowerShell:
+Windows PowerShell:
 
 ```powershell
 .\gradlew.bat ktlintCheck
+.\gradlew.bat ktlintFormat
 .\gradlew.bat testDebugUnitTest
 .\gradlew.bat lintDebug
 ```
 
-To apply automatic Kotlin formatting locally:
+`testDebugUnitTest` runs JVM unit tests and Robolectric tests under `app/src/test`. There is no JaCoCo coverage gate. Instrumentation tests under `app/src/androidTest` are a sample package-name check and are not run by CI. See [testing and CI](docs/quality/testing-and-ci.md).
 
-```bash
-./gradlew ktlintFormat
-```
+## Continuous integration
 
-There is no JaCoCo coverage gate in this repository. Test results come from the Gradle unit-test, ktlint, and lint tasks above.
-
-### Continuous integration
-
-GitHub Actions workflow `.github/workflows/ci.yml` runs on pull requests and pushes to `main`. The job uses JDK 17, validates the Gradle wrapper, and runs these blocking checks:
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. The job uses JDK 17, sets up the Android SDK, validates the Gradle wrapper, then runs:
 
 ```bash
 ./gradlew --no-daemon ktlintCheck
@@ -248,68 +218,44 @@ GitHub Actions workflow `.github/workflows/ci.yml` runs on pull requests and pus
 ./gradlew --no-daemon assembleRelease
 ```
 
-Unit-test, Android lint, and ktlint reports are uploaded as workflow artifacts.
+Unit-test, lint, and ktlint reports are uploaded as artifacts. The workflow does not run `connectedDebugAndroidTest`.
 
----
+## Data handling, privacy, and backup
 
-## Screenshots
+| Store | Name | Contents |
+|---|---|---|
+| Room | `gesundme_database` | Weight entries |
+| Preferences DataStore | `user_settings` | Height, units, reminders, privacy flag |
+| SharedPreferences | `weight_reminder_delivery` | Last notified local date |
 
-Screenshots are not checked in yet.
+The app has no account, backend, or sync client. The optional privacy lock asks for biometric or device-credential authentication before showing the UI. It does not encrypt Room, DataStore, or SharedPreferences.
 
-### Home
+The manifest sets `android:allowBackup="true"`. The backup XML files are still the Android Studio samples and contain no effective include or exclude rules. Local-first app design does not disable Android cloud backup or device-to-device transfer. Backup policy is an owner decision. See [privacy and backup](docs/engineering/privacy-and-backup.md).
 
-_Last recorded weight, recent entries, and actions to add an entry or open the full list._
+## Documentation
 
-### Add/Edit weight
+Start at [`docs/README.md`](docs/README.md).
 
-_Weight field, day/month/year date wheels, and time input. Past dates are allowed; future timestamps are rejected._
+- [Architecture overview](docs/architecture/overview.md)
+- [Package map](docs/architecture/package-map.md)
+- [ADR index](docs/architecture/decisions/README.md)
+- [Setup and workflow](docs/development/setup-and-workflow.md)
+- [Testing and CI](docs/quality/testing-and-ci.md)
+- [Data and measurements](docs/engineering/data-and-measurements.md)
+- [Time, statistics, and charts](docs/engineering/time-statistics-and-charts.md)
+- [Reminders](docs/engineering/reminders.md)
+- [Privacy and backup](docs/engineering/privacy-and-backup.md)
 
-### Statistics
+Historical refactoring notes remain under [`docs/refactoring/`](docs/refactoring/). They are not the current architecture guide.
 
-_Period chips including Custom, summary metrics, and the interactive weight chart._
+## Contributing and license
 
-### Settings
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [setup and workflow](docs/development/setup-and-workflow.md). Keep changes focused, add tests for behaviour changes, and preserve canonical kilograms, centimetres, and epoch-millisecond timestamps.
 
-_Measurement system, height, daily reminder, and optional app lock._
-
----
-
-## Project structure
-
-```
-app/
-├── schemas/                         Room schema export
-├── src/main/java/com/n0wa/gesundme/ Feature, core, domain, and data packages
-├── src/main/res/                    Resources, launcher icons, backup XML
-├── src/test/                        JVM unit and Compose tests
-└── build.gradle.kts
-gradle/libs.versions.toml            Version catalog
-```
-
-Launcher icons live under `app/src/main/res/mipmap-*` and `app/src/main/ic_launcher-playstore.png`.
-
----
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Keep changes focused and add or update tests for behavior changes
-4. Open a pull request against the default branch
-
-Follow Kotlin official style (`kotlin.code.style=official`). Keep weight in kilograms, height in centimetres, and timestamps in epoch milliseconds.
-
----
+License: not specified yet. Owner decision required. The repository has no `LICENSE` file.
 
 ## Author
 
-**Dmytro Kyselov**
+Dmytro Kyselov · [@n0ah-n0wa](https://github.com/n0ah-n0wa)
 
-- GitHub: [@n0ah-n0wa](https://github.com/n0ah-n0wa)
-
----
-
-## Acknowledgments
-
-- [Vico](https://github.com/patrykandpatrick/vico) for Compose charts
-- Android Jetpack for Compose, Room, DataStore, and related libraries
+Charts use [Vico](https://github.com/patrykandpatrick/vico). Persistence and UI use Android Jetpack libraries.
