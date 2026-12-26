@@ -4,6 +4,10 @@ GesundMe is a single-module Android weight tracker. The Gradle project contains 
 
 These documents describe the current implementation. They do not describe planned features such as nutrition, workouts, Health Connect, accounts, or cloud sync.
 
+## Backup format
+
+- [Backup JSON format](backup/README.md) — Draft 2020-12 schema, fixtures, and version 1 unknown-key and future-version semantics.
+
 ## Architecture
 
 - [Architecture overview](architecture/overview.md) — system context, diagrams, Hilt wiring, feature and core ownership, and the main runtime flows.
