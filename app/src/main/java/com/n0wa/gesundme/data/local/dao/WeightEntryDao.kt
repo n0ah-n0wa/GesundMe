@@ -34,4 +34,13 @@ interface WeightEntryDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM weight_entries WHERE timestamp >= :startInclusive AND timestamp < :endExclusive)")
     suspend fun existsInRange(startInclusive: Long, endExclusive: Long): Boolean
+
+    @Query("SELECT * FROM weight_entries ORDER BY timestamp ASC, id ASC")
+    suspend fun getAllSnapshot(): List<WeightEntryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(entries: List<WeightEntryEntity>): List<Long>
+
+    @Query("DELETE FROM weight_entries")
+    suspend fun clearAll()
 }

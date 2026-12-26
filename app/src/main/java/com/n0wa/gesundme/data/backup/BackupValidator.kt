@@ -1,7 +1,7 @@
 package com.n0wa.gesundme.data.backup
 
+import com.n0wa.gesundme.domain.backup.MeasurementDuplicateIdentity
 import com.n0wa.gesundme.domain.measurement.MeasurementConversions
-import java.math.BigDecimal
 
 /**
  * Semantic validation for a decoded backup document.
@@ -11,11 +11,10 @@ import java.math.BigDecimal
  * before Unix epoch are rejected because current queries start at 0. A future
  * measurement timestamp is a warning: JSON keeps the original instant.
  *
- * Duplicate identity is the same timestamp and a weight difference of at most
- * [DUPLICATE_WEIGHT_TOLERANCE_KG]. That tolerance is compared in decimal form
- * because 0.001 is not an exact IEEE-754 value. Different readings on one
- * calendar day are not duplicates. Payload duplicates are warnings; later
- * import policy decides whether they are skipped.
+ * Duplicate identity is [MeasurementDuplicateIdentity]: the same timestamp and
+ * a weight difference of at most [DUPLICATE_WEIGHT_TOLERANCE_KG]. Different
+ * readings on one calendar day are not duplicates. Payload duplicates are
+ * warnings; later import policy decides whether they are skipped.
  *
  * This validator does not read Room or DataStore.
  */
@@ -81,17 +80,17 @@ class BackupValidator(private val nowEpochMillis: () -> Long) {
             val duplicateOfEarlier = entries.take(index).any { earlier ->
                 earlier.timestampEpochMillis == entry.timestampEpochMillis &&
                     isStorableWeight(earlier.weightKg) &&
-                    isWithinDuplicateWeightTolerance(earlier.weightKg, entry.weightKg)
+                    MeasurementDuplicateIdentity.areDuplicates(
+                        leftTimestampEpochMillis = earlier.timestampEpochMillis,
+                        leftWeightKg = earlier.weightKg,
+                        rightTimestampEpochMillis = entry.timestampEpochMillis,
+                        rightWeightKg = entry.weightKg,
+                    )
             }
             if (duplicateOfEarlier) {
                 warnings += BackupValidationIssue(BackupValidationCode.DuplicateEntry, entryIndex = index)
             }
         }
-    }
-
-    private fun isWithinDuplicateWeightTolerance(leftKg: Double, rightKg: Double): Boolean {
-        val deltaKg = BigDecimal.valueOf(leftKg).subtract(BigDecimal.valueOf(rightKg)).abs()
-        return deltaKg <= BigDecimal.valueOf(DUPLICATE_WEIGHT_TOLERANCE_KG)
     }
 
     private fun isStorableWeight(weightKg: Double): Boolean {
@@ -103,7 +102,7 @@ class BackupValidator(private val nowEpochMillis: () -> Long) {
     }
 
     companion object {
-        const val DUPLICATE_WEIGHT_TOLERANCE_KG: Double = 0.001
+        const val DUPLICATE_WEIGHT_TOLERANCE_KG: Double = MeasurementDuplicateIdentity.WEIGHT_TOLERANCE_KG
     }
 }
 
