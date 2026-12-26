@@ -1,0 +1,18 @@
+{
+  "format": "gesundme-backup",
+  "formatVersion": 1,
+  "createdAtEpochMillis": 1704067200000,
+  "app": {
+    "applicationId": "com.n0wa.gesundme",
+    "versionName": "1.0",
+    "versionCode": 1
+  },
+  "data": {
+    "weightEntries": [
+      {
+        "timestampEpochMillis": 1704067200000,
+        "weightKg": 84.6
+      }
+    ]
+  }
+}

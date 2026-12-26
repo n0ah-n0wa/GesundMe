@@ -1,90 +1,70 @@
 # GesundMe
 
-GesundMe is an Android weight tracker built with Kotlin and Jetpack Compose. It records weight history, shows statistics, and can send a daily reminder. The app has no application-managed account, backend, or sync service.
+[![CI](https://github.com/n0ah-n0wa/GesundMe/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/n0ah-n0wa/GesundMe/actions/workflows/ci.yml?query=branch%3Amain)
 
-[![CI](https://github.com/n0ah-n0wa/GesundMe/actions/workflows/ci.yml/badge.svg)](https://github.com/n0ah-n0wa/GesundMe/actions/workflows/ci.yml)
+GesundMe is an Android weight tracker built with Kotlin and Jetpack Compose. It records weight history, shows statistics and a chart, and can post a daily reminder.
 
-## At a glance
+The app stores its data locally and has no application-managed account, backend, or sync service. Android backup is enabled, so the platform may still copy app data off the device. See [Data, privacy, and backup](#data-privacy-and-backup).
 
-| Fact | Current value |
-|---|---|
-| Platform | Android app, `minSdk` 28 |
-| Language / UI | Kotlin 2.0.21, Jetpack Compose, Material 3 |
-| Modules | One Gradle module, `:app` |
-| Design | Local-first storage in Room, Preferences DataStore, and a reminder SharedPreferences file |
-| Canonical units | Weight in kilograms, height in centimetres, timestamps in Unix epoch milliseconds |
-
-The app can run without an app-owned network client. Android Auto Backup is currently enabled, so platform backup or device transfer may still copy app data. See [Privacy and backup](#data-handling-privacy-and-backup).
+**Status:** MVP, not released. It has not been validated on a physical device or through Google Play. See [Verification status](#verification-status).
 
 ## Features
 
-### Weight entries
+**Weight entries**
 
-- Add a weight for the current time or a past date and time
-- Edit or delete an existing entry
-- Browse recent entries on Home and the full history list
-- Keep multiple entries on the same day
-- Reject non-positive weights and future timestamps
-- Enter weight with a comma or period decimal separator
+- Add, edit, and delete entries for the current time or a past date and time, including several per day
+- Browse recent entries on Home and the full history in a list
+- Enter weight with a comma or period; non-positive weights and future timestamps are rejected
 
-### Statistics
+**Statistics**
 
-- Periods: Day, Week, Month, 6 Months, Year, Max, and a custom date range
-- Minimum, maximum, average, BMI from stored height, change versus the previous period, and total change
-- Line chart with elapsed-time spacing, an average line when more than one entry is present, and tap or drag selection
+- Day, Week, Month, 6 Months, Year, Max, or a custom date range
+- Minimum, maximum, average, and first-to-last change for the selected range
+- BMI from the latest weight in the range and the stored height
+- Change in average weight against the previous period, when that period has entries
+- Line chart spaced by elapsed time, with tap or drag selection
 
-### Settings and privacy
+**Settings and app lock**
 
-- Metric or imperial display; stored values stay in kilograms and centimetres
-- Height in centimetres, or feet and inches
-- Optional app lock using biometric or device-credential authentication
-- Settings stored in Preferences DataStore
+- Metric or imperial display, and height in centimetres or feet and inches
+- Optional app lock using biometrics or the device credential, with [limits described below](#data-privacy-and-backup)
 
-The app lock gates the UI. It does not encrypt the database.
+**Daily reminder**
 
-### Reminders
+- Skipped when the current day already has an entry or notifications are not allowed
+- Scheduled as an inexact alarm with a requested 15-minute window. Android may deliver it later.
+- Rescheduled after a reboot, an app update, or a date, time, or timezone change
 
-- Daily reminder scheduled with inexact `AlarmManager.setWindow`
-- Requested delivery window of 15 minutes; this is a request, not a delivery guarantee
-- Reschedule after reboot, time, timezone, date change, and app update
-- Notification permission request on Android 13+
-- No exact-alarm permission
+### Deferred features
 
-## Deferred features
+These are not implemented: nutrition or calorie tracking, workout tracking, Health Connect or wearable sync, accounts, remote APIs, cloud sync, a web dashboard, home-screen widgets, CSV import or export, and social features.
 
-These are not implemented:
+### Screenshots
 
-- Nutrition, calorie, or meal tracking
-- Workout or exercise tracking
-- Health Connect or wearable sync
-- Accounts, remote APIs, cloud sync, or a web dashboard
-- Home-screen widgets, CSV import/export, and social features
-
-## Screenshots
-
-No application screenshots are checked in. Screenshots will be added after physical-device verification.
+None are checked in yet. They will be added after physical-device verification.
 
 ## Architecture
 
-GesundMe is one Gradle module. The boxes below are packages inside `:app`, not separate modules. `domain` has no Android framework imports.
+The project is one Gradle module, `:app`. The boxes below are packages inside it. These boundaries are conventions, not separate modules enforced by the build. The diagram shows the main dependencies.
 
 ```mermaid
 flowchart TB
-    subgraph appModule [":app single Gradle module"]
-        ui[feature screens and ViewModels]
-        nav[navigation]
-        domain[domain use cases and models]
-        data[data repositories]
-        core[core time notification design security]
-        di[di Hilt modules]
-        room[(Room)]
-        store[(DataStore)]
-        prefs[(SharedPreferences)]
+    subgraph appModule [":app - single Gradle module"]
+        nav["navigation"]
+        ui["feature: screens and ViewModels"]
+        core["core: time, notification, design, security"]
+        data["data: repository implementations"]
+        domain["domain: use cases, models, repository interfaces"]
+        di["di: Hilt modules"]
     end
+    room[("Room")]
+    store[("Preferences DataStore")]
+    prefs[("SharedPreferences")]
 
     nav --> ui
     ui --> domain
     ui --> core
+    core --> domain
     data --> domain
     di --> data
     di --> core
@@ -94,9 +74,9 @@ flowchart TB
     core --> prefs
 ```
 
-ViewModels receive use cases through Hilt constructor injection. Details: [architecture overview](docs/architecture/overview.md), [package map](docs/architecture/package-map.md), [ADR index](docs/architecture/decisions/README.md).
+`domain` has no Android framework imports. ViewModels receive use cases through Hilt constructor injection.
 
-Packages: `feature/home`, `feature/weightentry`, `feature/statistics`, `feature/settings`, `feature/entries`, `core/design`, `core/notification`, `core/time`, `core/security`, `domain`, `data`, `di`, `navigation`.
+Packages: `feature/home`, `feature/weightentry`, `feature/statistics`, `feature/settings`, `feature/entries`, `core/design`, `core/notification`, `core/time`, `core/security`, `domain`, `data`, `di`, `navigation`, `app`.
 
 ### Saving a weight entry
 
@@ -110,152 +90,107 @@ sequenceDiagram
     participant Dao as WeightEntryDao
 
     Screen->>VM: saveEntry()
-    VM->>Validate: validate weight, date, time
+    VM->>Validate: weight, date, time
     Validate-->>VM: Valid or Invalid
-    VM->>UseCase: persist canonical kilograms and epoch millis
-    UseCase->>Repo: add or update
-    Repo->>Dao: insert or update
-    Dao-->>VM: persistence finished
-    VM-->>Screen: Saved
+    alt Valid
+        VM->>UseCase: kilograms and epoch milliseconds
+        UseCase->>Repo: add or update
+        Repo->>Dao: insert or update
+        Dao-->>VM: write finished
+        VM-->>Screen: Saved event, then navigate back
+    else Invalid
+        VM-->>Screen: error message, stay on screen
+    end
 ```
 
-The screen navigates back only after `Saved`. Other flows, including statistics refresh and reminder delivery, are in the [architecture overview](docs/architecture/overview.md).
-
-## Engineering notes
-
-- Canonical storage and Room version 1: [data and measurements](docs/engineering/data-and-measurements.md), [ADR-0003](docs/architecture/decisions/ADR-0003-canonical-measurement-storage.md)
-- Half-open time ranges, statistics formulas, and chart axes: [time, statistics, and charts](docs/engineering/time-statistics-and-charts.md)
-- Inexact reminders: [reminders](docs/engineering/reminders.md), [ADR-0006](docs/architecture/decisions/ADR-0006-inexact-daily-reminder-scheduling.md)
-- Backup policy is still an owner decision: [privacy and backup](docs/engineering/privacy-and-backup.md), [ADR-0009](docs/architecture/decisions/ADR-0009-android-backup-and-user-data-privacy.md)
-
-## Tech stack
-
-Versions come from [`gradle/libs.versions.toml`](gradle/libs.versions.toml) and [`gradle/wrapper/gradle-wrapper.properties`](gradle/wrapper/gradle-wrapper.properties).
-
-| Component | Version |
-|---|---|
-| Kotlin | 2.0.21 |
-| Android Gradle Plugin | 8.13.2 |
-| Gradle wrapper | 8.13 |
-| Compose BOM | 2024.09.00 |
-| Hilt | 2.51.1 |
-| Room | 2.6.1 |
-| DataStore | 1.1.1 |
-| Coroutines | 1.9.0 |
-| Vico | 1.13.0 |
-| AndroidX Biometric | 1.1.0 |
-| KSP | 2.0.21-1.0.28 |
-| ktlint Gradle plugin | 14.2.0 |
-
-| Android / toolchain | Value |
-|---|---|
-| `minSdk` | 28 |
-| `targetSdk` | 36 |
-| `compileSdk` | 36 |
-| Java/Kotlin bytecode target | 11 |
-| JDK used to run the build | 17 or later |
+A failed write also keeps the screen open with an error. The [architecture overview](docs/architecture/overview.md) covers statistics refresh and reminder delivery.
 
 ## Build
 
-Prerequisites: Git, JDK 17 or later, Android SDK Platform 36.
+You need Git, Android SDK Platform 36, and JDK 17 to 23. CI uses JDK 17. Gradle 8.13 does not list newer Java versions as [supported for running Gradle](https://docs.gradle.org/8.13/userguide/compatibility.html), so check which JDK Android Studio uses if the build fails to start.
 
 ```bash
 git clone https://github.com/n0ah-n0wa/GesundMe.git
 cd GesundMe
-```
-
-Open the project in Android Studio and let Gradle sync. If `local.properties` is missing, create it with your SDK path. Do not commit that file.
-
-Unix:
-
-```bash
 ./gradlew assembleDebug
 ./gradlew assembleRelease
 ```
 
-Windows PowerShell:
+In Windows PowerShell, use `.\gradlew.bat` instead of `./gradlew`.
 
-```powershell
-.\gradlew.bat assembleDebug
-.\gradlew.bat assembleRelease
-```
+Android Studio normally creates `local.properties` with your SDK path. For command-line builds, create it yourself or set `ANDROID_HOME`. Do not commit `local.properties`.
 
-Debug builds are debuggable. Release builds enable R8 minify and resource shrinking. There is no signing configuration, so `assembleRelease` produces an unsigned APK.
+| Build | Application ID | Output |
+|---|---|---|
+| Debug | `com.n0wa.gesundme.debug` | Debug-signed `app/build/outputs/apk/debug/app-debug.apk` |
+| Release | `com.n0wa.gesundme` | R8-minified, unsigned `app/build/outputs/apk/release/app-release-unsigned.apk` |
 
-Install on a device or emulator running API 28 or later, or use Android Studio Run.
+The debug APK installs on Android 9 (API 28) or later. No release signing is configured, so the release APK cannot be installed until it is signed.
 
-## Test, lint, and format
-
-Unix:
+## Test and lint
 
 ```bash
-./gradlew ktlintCheck
-./gradlew ktlintFormat
-./gradlew testDebugUnitTest
-./gradlew lintDebug
+./gradlew testDebugUnitTest   # JVM and Robolectric tests
+./gradlew lintDebug           # Android lint
+./gradlew ktlintCheck         # formatting check
+./gradlew ktlintFormat        # formatting fix
 ```
 
-Windows PowerShell:
+There is no coverage report or threshold. The only instrumentation test is a package-name check, run with `connectedDebugAndroidTest` on a device or emulator.
 
-```powershell
-.\gradlew.bat ktlintCheck
-.\gradlew.bat ktlintFormat
-.\gradlew.bat testDebugUnitTest
-.\gradlew.bat lintDebug
-```
+## Verification status
 
-`testDebugUnitTest` runs JVM unit tests and Robolectric tests under `app/src/test`. There is no JaCoCo coverage gate. Instrumentation tests under `app/src/androidTest` are a sample package-name check and are not run by CI. See [testing and CI](docs/quality/testing-and-ci.md).
+| Layer | What is verified |
+|---|---|
+| CI | [`ci.yml`](.github/workflows/ci.yml) runs `ktlintCheck`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and `assembleRelease` on Ubuntu with JDK 17, for pull requests and pushes to `main`. The badge shows the result for `main`. |
+| Emulator | One manual pass on an API 37 emulator, recorded on 21 December 2026 in the [QA report](docs/refactoring/FINAL_QA_REPORT.md). CI does not run an emulator. |
+| Physical device | Not validated. This includes reminder delivery, reboot behaviour, and the biometric prompt. |
+| Google Play | Not validated. There is no signed release build. |
 
-## Continuous integration
+[Testing and CI](docs/quality/testing-and-ci.md) maps features to test suites and lists the remaining manual checks.
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests and pushes to `main`. The job uses JDK 17, sets up the Android SDK, validates the Gradle wrapper, then runs:
-
-```bash
-./gradlew --no-daemon ktlintCheck
-./gradlew --no-daemon testDebugUnitTest
-./gradlew --no-daemon lintDebug
-./gradlew --no-daemon assembleDebug
-./gradlew --no-daemon assembleRelease
-```
-
-Unit-test, lint, and ktlint reports are uploaded as artifacts. The workflow does not run `connectedDebugAndroidTest`.
-
-## Data handling, privacy, and backup
+## Data, privacy, and backup
 
 | Store | Name | Contents |
 |---|---|---|
-| Room | `gesundme_database` | Weight entries |
-| Preferences DataStore | `user_settings` | Height, units, reminders, privacy flag |
-| SharedPreferences | `weight_reminder_delivery` | Last notified local date |
+| Room, schema version 1 | `gesundme_database` | Weight entries |
+| Preferences DataStore | `user_settings` | Height, units, reminder settings, app-lock flag |
+| SharedPreferences | `weight_reminder_delivery` | Date of the last reminder notification |
 
-The app has no account, backend, or sync client. The optional privacy lock asks for biometric or device-credential authentication before showing the UI. It does not encrypt Room, DataStore, or SharedPreferences.
+- **Canonical units:** weight is stored in kilograms, height in centimetres, and timestamps in Unix epoch milliseconds. Changing the display units does not rewrite stored values.
+- **Network:** the app does not request the `INTERNET` permission.
+- **Backup:** `android:allowBackup="true"` is set, and the backup rule files are unmodified samples with no active rules. Weight history and settings are therefore eligible for Android cloud backup and device-to-device transfer. The backup policy is still an owner decision.
+- **App lock:** the lock only hides the UI and does not encrypt stored data. It does not ask again each time you return to the app. If the device has no usable biometric or screen lock at launch, the app opens without authentication.
 
-The manifest sets `android:allowBackup="true"`. The backup XML files are still the Android Studio samples and contain no effective include or exclude rules. Local-first app design does not disable Android cloud backup or device-to-device transfer. Backup policy is an owner decision. See [privacy and backup](docs/engineering/privacy-and-backup.md).
+Details: [privacy and backup](docs/engineering/privacy-and-backup.md).
+
+## Tech stack
+
+Versions come from [`libs.versions.toml`](gradle/libs.versions.toml), the [Gradle wrapper](gradle/wrapper/gradle-wrapper.properties), and [`app/build.gradle.kts`](app/build.gradle.kts).
+
+| Area | Version |
+|---|---|
+| Android | `minSdk` 28, `targetSdk` 36, `compileSdk` 36 |
+| Build | Gradle 8.13, Android Gradle Plugin 8.13.2, KSP 2.0.21-1.0.28, ktlint plugin 14.2.0 |
+| Language | Kotlin 2.0.21, Java 11 bytecode, Coroutines 1.9.0 |
+| UI | Compose BOM 2024.09.00, Material 3, Vico 1.13.0 charts |
+| Data and DI | Room 2.6.1, DataStore 1.1.1, Hilt 2.51.1 |
+| Authentication | AndroidX Biometric 1.1.0 |
 
 ## Documentation
 
-Start at [`docs/README.md`](docs/README.md).
+Start with the [documentation index](docs/README.md).
 
-- [Architecture overview](docs/architecture/overview.md)
-- [Package map](docs/architecture/package-map.md)
-- [ADR index](docs/architecture/decisions/README.md)
-- [Setup and workflow](docs/development/setup-and-workflow.md)
-- [Testing and CI](docs/quality/testing-and-ci.md)
-- [Data and measurements](docs/engineering/data-and-measurements.md)
-- [Time, statistics, and charts](docs/engineering/time-statistics-and-charts.md)
-- [Reminders](docs/engineering/reminders.md)
-- [Privacy and backup](docs/engineering/privacy-and-backup.md)
+- **Architecture:** [overview](docs/architecture/overview.md), [package map](docs/architecture/package-map.md), [decision records](docs/architecture/decisions/README.md)
+- **Engineering:** [data and measurements](docs/engineering/data-and-measurements.md), [time, statistics, and charts](docs/engineering/time-statistics-and-charts.md), [reminders](docs/engineering/reminders.md), [privacy and backup](docs/engineering/privacy-and-backup.md)
+- **Development:** [setup and workflow](docs/development/setup-and-workflow.md), [testing and CI](docs/quality/testing-and-ci.md), [contributing](CONTRIBUTING.md)
 
-Historical refactoring notes remain under [`docs/refactoring/`](docs/refactoring/). They are not the current architecture guide.
+Files under [`docs/refactoring/`](docs/refactoring/) are historical records, not current guidance.
 
-## Contributing and license
+## License
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [setup and workflow](docs/development/setup-and-workflow.md). Keep changes focused, add tests for behaviour changes, and preserve canonical kilograms, centimetres, and epoch-millisecond timestamps.
-
-License: not specified yet. Owner decision required. The repository has no `LICENSE` file.
+License: not specified yet. The repository has no `LICENSE` file, and choosing one is an owner decision.
 
 ## Author
 
-Dmytro Kyselov · [@n0ah-n0wa](https://github.com/n0ah-n0wa)
-
-Charts use [Vico](https://github.com/patrykandpatrick/vico). Persistence and UI use Android Jetpack libraries.
+Dmytro Kyselov ([@n0ah-n0wa](https://github.com/n0ah-n0wa))

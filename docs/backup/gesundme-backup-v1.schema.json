@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gesundme.app/schemas/backup/v1.json",
+  "title": "GesundMe backup format version 1",
+  "description": "Public GesundMe backup document. Version 1 is the only supported formatVersion. Unknown keys may appear and are ignored by the Kotlin codec after format and formatVersion are accepted.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "format",
+    "formatVersion",
+    "createdAtEpochMillis",
+    "app",
+    "data"
+  ],
+  "properties": {
+    "format": {
+      "type": "string",
+      "const": "gesundme-backup"
+    },
+    "formatVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "createdAtEpochMillis": {
+      "type": "integer",
+      "description": "Export creation instant in Unix epoch milliseconds."
+    },
+    "app": {
+      "$ref": "#/$defs/app"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "app": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "applicationId",
+        "versionName",
+        "versionCode"
+      ],
+      "properties": {
+        "applicationId": {
+          "type": "string"
+        },
+        "versionName": {
+          "type": "string"
+        },
+        "versionCode": {
+          "type": "integer"
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "weightEntries"
+      ],
+      "properties": {
+        "weightEntries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/weightEntry"
+          }
+        },
+        "settings": {
+          "$ref": "#/$defs/settings"
+        }
+      }
+    },
+    "weightEntry": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "timestampEpochMillis",
+        "weightKg"
+      ],
+      "properties": {
+        "timestampEpochMillis": {
+          "type": "integer",
+          "description": "Measurement instant in Unix epoch milliseconds."
+        },
+        "weightKg": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Canonical kilograms. The current app has no upper domain bound."
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "measurementSystem",
+        "heightCm",
+        "reminderEnabled",
+        "reminderHour",
+        "reminderMinute"
+      ],
+      "properties": {
+        "measurementSystem": {
+          "type": "string",
+          "enum": [
+            "METRIC",
+            "IMPERIAL"
+          ]
+        },
+        "heightCm": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300
+        },
+        "reminderEnabled": {
+          "type": "boolean"
+        },
+        "reminderHour": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 23
+        },
+        "reminderMinute": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 59
+        }
+      }
+    }
+  }
+}
