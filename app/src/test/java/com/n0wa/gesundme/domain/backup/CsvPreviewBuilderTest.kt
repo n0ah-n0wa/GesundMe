@@ -197,6 +197,43 @@ class CsvPreviewBuilderTest {
     }
 
     @Test
+    fun `empty header only missing columns and wrong delimiter are file level errors`() {
+        assertEquals(CsvPreviewOutcome.Failed(CsvPreviewFileError.EmptyFile), preview(""))
+        assertEquals(CsvPreviewOutcome.Failed(CsvPreviewFileError.HeaderOnly), preview("date,weight\n"))
+        assertEquals(
+            CsvPreviewOutcome.Failed(CsvPreviewFileError.MissingRequiredColumns),
+            preview("notes,comment\nhello,world\n"),
+        )
+        assertEquals(
+            CsvPreviewOutcome.Failed(CsvPreviewFileError.MissingRequiredColumns),
+            preview(
+                "date,weight\n2024-01-10,84.6\n",
+                delimiter = CsvDelimiter.SEMICOLON,
+                columnSelection = CsvColumnSelection(defaultUnit = CsvWeightUnit.KG),
+            ),
+        )
+    }
+
+    @Test
+    fun `partially empty rows stay row errors and do not crash preview`() {
+        val outcome = preview(
+            """
+            date,weight
+            2024-01-10,84.6
+            ,
+            2024-01-11,
+            """.trimIndent(),
+            columnSelection = CsvColumnSelection(defaultUnit = CsvWeightUnit.KG),
+        ) as CsvPreviewOutcome.Ready
+
+        assertEquals(1, outcome.preview.validCount)
+        assertEquals(2, outcome.preview.invalidCount)
+        assertEquals(listOf(3, 4), outcome.preview.invalidRows.map { it.sourceRowNumber })
+        assertFalse(outcome.preview.canImport)
+        assertCountersConsistent(outcome.preview)
+    }
+
+    @Test
     fun `preview source stays independent of ui android and room`() {
         val source = previewSource().readText()
 

@@ -9,6 +9,18 @@ import com.n0wa.gesundme.domain.backup.BackupImportFailure
 import com.n0wa.gesundme.domain.backup.BackupImportOutcome
 import com.n0wa.gesundme.domain.backup.BackupPreviewFailure
 import com.n0wa.gesundme.domain.backup.BackupPreviewOutcome
+import com.n0wa.gesundme.domain.backup.CsvColumnSelection
+import com.n0wa.gesundme.domain.backup.CsvDateFormat
+import com.n0wa.gesundme.domain.backup.CsvDecimalFormat
+import com.n0wa.gesundme.domain.backup.CsvDelimiter
+import com.n0wa.gesundme.domain.backup.CsvFilePreviewFailure
+import com.n0wa.gesundme.domain.backup.CsvFilePreviewOutcome
+import com.n0wa.gesundme.domain.backup.CsvImportFailure
+import com.n0wa.gesundme.domain.backup.CsvImportOutcome
+import com.n0wa.gesundme.domain.backup.CsvPreviewFileError
+import com.n0wa.gesundme.domain.backup.CsvPreviewOutcome
+import com.n0wa.gesundme.domain.backup.CsvValueParseSelection
+import com.n0wa.gesundme.domain.backup.CsvWeightUnit
 import com.n0wa.gesundme.domain.backup.ImportMode
 import com.n0wa.gesundme.domain.measurement.HeightSettingsForm
 import com.n0wa.gesundme.domain.model.MeasurementSystem
@@ -16,6 +28,8 @@ import com.n0wa.gesundme.domain.model.UserSettings
 import com.n0wa.gesundme.domain.repository.BackupExportRepository
 import com.n0wa.gesundme.domain.repository.BackupImportRepository
 import com.n0wa.gesundme.domain.repository.BackupPreviewRepository
+import com.n0wa.gesundme.domain.repository.CsvImportRepository
+import com.n0wa.gesundme.domain.repository.CsvPreviewRepository
 import com.n0wa.gesundme.domain.usecase.GetUserSettingsUseCase
 import com.n0wa.gesundme.domain.usecase.UpdateUserSettingsUseCase
 import com.n0wa.gesundme.feature.settings.SettingsUiState
@@ -37,6 +51,8 @@ class SettingsViewModel @Inject constructor(
     private val backupExportRepository: BackupExportRepository,
     private val backupPreviewRepository: BackupPreviewRepository,
     private val backupImportRepository: BackupImportRepository,
+    private val csvPreviewRepository: CsvPreviewRepository,
+    private val csvImportRepository: CsvImportRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -48,6 +64,13 @@ class SettingsViewModel @Inject constructor(
     )
     private var persistedSettings: UserSettings? = null
     private var restoreSource: String? = null
+    private var csvSource: String? = null
+    private var csvDelimiter: CsvDelimiter? = null
+    private var csvColumnSelection = CsvColumnSelection()
+    private var csvValueSelection = CsvValueParseSelection()
+    private var csvValidOnly: Boolean = false
+    private var csvMappingConfirmed: Boolean = false
+    private var lastCsvParsed: CsvFilePreviewOutcome.Parsed? = null
 
     init {
         loadSettings()
@@ -565,6 +588,418 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun onCsvImportPickerOpened() {
+        val status = _uiState.value.csvImportStatus
+        if (status == CsvImportUiStatus.Selecting ||
+            status == CsvImportUiStatus.Reading ||
+            status == CsvImportUiStatus.Importing
+        ) {
+            return
+        }
+        resetCsvMappingState()
+        _uiState.update {
+            it.copy(
+                csvImportStatus = CsvImportUiStatus.Selecting,
+                csvMapping = null,
+                csvPreview = null,
+                csvImportErrorMessage = null,
+                csvImportMode = ImportMode.Merge,
+                csvValidOnly = false,
+                csvReplaceDialogVisible = false,
+                csvImportConfirmed = false,
+                csvImportSummary = null,
+            )
+        }
+    }
+
+    fun onCsvImportCancelled() {
+        resetCsvMappingState()
+        _uiState.update {
+            it.copy(
+                csvImportStatus = CsvImportUiStatus.Idle,
+                csvMapping = null,
+                csvPreview = null,
+                csvImportErrorMessage = null,
+                csvImportMode = ImportMode.Merge,
+                csvValidOnly = false,
+                csvReplaceDialogVisible = false,
+                csvImportConfirmed = false,
+                csvImportSummary = null,
+            )
+        }
+    }
+
+    fun previewCsv(source: String) {
+        val status = _uiState.value.csvImportStatus
+        if (status == CsvImportUiStatus.Reading || status == CsvImportUiStatus.Importing) {
+            return
+        }
+        csvSource = source
+        csvDelimiter = null
+        csvColumnSelection = CsvColumnSelection()
+        csvValueSelection = CsvValueParseSelection()
+        csvValidOnly = false
+        csvMappingConfirmed = false
+        lastCsvParsed = null
+        loadCsvPreview()
+    }
+
+    fun selectCsvDelimiter(delimiter: CsvDelimiter) {
+        if (isCsvBusy()) {
+            return
+        }
+        csvDelimiter = delimiter
+        csvMappingConfirmed = false
+        reloadCsvPreview()
+    }
+
+    fun selectCsvDateColumn(column: Int) {
+        if (isCsvBusy()) {
+            return
+        }
+        csvColumnSelection = csvColumnSelection.copy(dateColumn = column)
+        csvMappingConfirmed = false
+        reloadCsvPreview()
+    }
+
+    fun selectCsvWeightColumn(column: Int) {
+        if (isCsvBusy()) {
+            return
+        }
+        csvColumnSelection = csvColumnSelection.copy(weightColumn = column)
+        csvMappingConfirmed = false
+        reloadCsvPreview()
+    }
+
+    fun selectCsvUnitColumn(column: Int?) {
+        if (isCsvBusy()) {
+            return
+        }
+        csvColumnSelection = csvColumnSelection.copy(unitColumn = column, defaultUnit = null)
+        csvMappingConfirmed = false
+        reloadCsvPreview()
+    }
+
+    fun selectCsvTimeColumn(column: Int?) {
+        if (isCsvBusy()) {
+            return
+        }
+        csvColumnSelection = csvColumnSelection.copy(timeColumn = column)
+        csvMappingConfirmed = false
+        reloadCsvPreview()
+    }
+
+    fun selectCsvDefaultUnit(unit: CsvWeightUnit) {
+        if (isCsvBusy()) {
+            return
+        }
+        csvColumnSelection = csvColumnSelection.copy(defaultUnit = unit)
+        csvMappingConfirmed = false
+        reloadCsvPreview()
+    }
+
+    fun selectCsvDateFormat(format: CsvDateFormat) {
+        if (isCsvBusy()) {
+            return
+        }
+        csvValueSelection = csvValueSelection.copy(dateFormat = format)
+        csvMappingConfirmed = false
+        reloadCsvPreview()
+    }
+
+    fun selectCsvDecimalFormat(format: CsvDecimalFormat) {
+        if (isCsvBusy()) {
+            return
+        }
+        csvValueSelection = csvValueSelection.copy(decimalFormat = format)
+        csvMappingConfirmed = false
+        reloadCsvPreview()
+    }
+
+    fun confirmCsvMapping() {
+        if (isCsvBusy()) {
+            return
+        }
+        val mapping = _uiState.value.csvMapping ?: return
+        if (!mapping.canConfirmMapping) {
+            return
+        }
+        csvMappingConfirmed = true
+        val parsed = lastCsvParsed
+        if (parsed?.result is CsvPreviewOutcome.Ready) {
+            showCsvPreview(parsed)
+            return
+        }
+        _uiState.update {
+            it.copy(csvMapping = mapping.copy(mappingConfirmed = true))
+        }
+    }
+
+    fun setCsvValidOnly(enabled: Boolean) {
+        if (_uiState.value.csvImportStatus != CsvImportUiStatus.PreviewReady) {
+            return
+        }
+        val preview = _uiState.value.csvPreview ?: return
+        if (enabled && !preview.validOnlyAvailable) {
+            return
+        }
+        csvValidOnly = enabled
+        csvMappingConfirmed = true
+        loadCsvPreview()
+    }
+
+    fun selectCsvImportMode(mode: ImportMode) {
+        if (_uiState.value.csvImportStatus != CsvImportUiStatus.PreviewReady) {
+            return
+        }
+        _uiState.update {
+            it.copy(
+                csvImportMode = mode,
+                csvReplaceDialogVisible = false,
+                csvImportConfirmed = false,
+            )
+        }
+    }
+
+    fun requestCsvImport() {
+        val state = _uiState.value
+        if (state.csvImportStatus != CsvImportUiStatus.PreviewReady) {
+            return
+        }
+        if (state.csvPreview?.canImport != true) {
+            return
+        }
+        if (state.csvImportMode == ImportMode.Replace) {
+            _uiState.update {
+                it.copy(
+                    csvReplaceDialogVisible = true,
+                    csvImportConfirmed = false,
+                )
+            }
+            return
+        }
+        executeConfirmedCsvImport()
+    }
+
+    fun confirmCsvReplace() {
+        if (!_uiState.value.csvReplaceDialogVisible) {
+            return
+        }
+        if (_uiState.value.csvPreview?.canImport != true) {
+            return
+        }
+        _uiState.update {
+            it.copy(
+                csvReplaceDialogVisible = false,
+                csvImportConfirmed = true,
+            )
+        }
+        executeConfirmedCsvImport()
+    }
+
+    private fun executeConfirmedCsvImport() {
+        val state = _uiState.value
+        val source = csvSource ?: return
+        if (state.csvImportStatus != CsvImportUiStatus.PreviewReady) {
+            return
+        }
+        if (state.csvPreview?.canImport != true) {
+            return
+        }
+        _uiState.update {
+            it.copy(
+                csvImportStatus = CsvImportUiStatus.Importing,
+                csvImportConfirmed = true,
+                csvImportErrorMessage = null,
+                csvReplaceDialogVisible = false,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                when (
+                    val outcome = csvImportRepository.importCsv(
+                        sourceUri = source,
+                        mode = state.csvImportMode,
+                        delimiter = csvDelimiter,
+                        columnSelection = csvColumnSelection,
+                        valueSelection = csvValueSelection,
+                        validOnly = csvValidOnly,
+                    )
+                ) {
+                    is CsvImportOutcome.Completed -> {
+                        csvSource = null
+                        _uiState.update {
+                            it.copy(
+                                csvImportStatus = CsvImportUiStatus.ImportComplete,
+                                csvPreview = null,
+                                csvMapping = null,
+                                csvImportSummary = outcome.summary,
+                                csvImportErrorMessage = null,
+                            )
+                        }
+                    }
+                    is CsvImportOutcome.Failed -> _uiState.update {
+                        it.copy(
+                            csvImportStatus = CsvImportUiStatus.Error,
+                            csvImportSummary = null,
+                            csvImportErrorMessage = outcome.reason.toUserMessage(),
+                            csvImportConfirmed = false,
+                        )
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            }
+        }
+    }
+
+    fun dismissCsvReplaceDialog() {
+        _uiState.update {
+            it.copy(
+                csvReplaceDialogVisible = false,
+                csvImportConfirmed = false,
+            )
+        }
+    }
+
+    private fun reloadCsvPreview() {
+        if (csvSource == null) {
+            return
+        }
+        loadCsvPreview()
+    }
+
+    private fun loadCsvPreview() {
+        val source = csvSource ?: return
+        _uiState.update {
+            it.copy(
+                csvImportStatus = CsvImportUiStatus.Reading,
+                csvImportErrorMessage = null,
+            )
+        }
+        viewModelScope.launch {
+            try {
+                when (
+                    val outcome = csvPreviewRepository.preview(
+                        sourceUri = source,
+                        delimiter = csvDelimiter,
+                        columnSelection = csvColumnSelection,
+                        valueSelection = csvValueSelection,
+                        validOnly = csvValidOnly,
+                    )
+                ) {
+                    is CsvFilePreviewOutcome.Parsed -> applyCsvPreview(outcome)
+                    is CsvFilePreviewOutcome.Failed -> {
+                        csvSource = null
+                        lastCsvParsed = null
+                        _uiState.update {
+                            it.copy(
+                                csvImportStatus = CsvImportUiStatus.Error,
+                                csvMapping = null,
+                                csvPreview = null,
+                                csvImportErrorMessage = outcome.reason.toUserMessage(),
+                            )
+                        }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                onCsvImportCancelled()
+                throw cancelled
+            }
+        }
+    }
+
+    private fun applyCsvPreview(parsed: CsvFilePreviewOutcome.Parsed) {
+        lastCsvParsed = parsed
+        val outcome = parsed.result
+        val mapping = outcome.toMappingUiState(
+            selectedDelimiter = csvDelimiter,
+            columnSelection = csvColumnSelection,
+            valueSelection = csvValueSelection,
+        )
+        if (mapping == null) {
+            csvSource = null
+            lastCsvParsed = null
+            _uiState.update {
+                it.copy(
+                    csvImportStatus = CsvImportUiStatus.Error,
+                    csvMapping = null,
+                    csvPreview = null,
+                    csvImportErrorMessage = (outcome as CsvPreviewOutcome.Failed).error.toUserMessage(),
+                )
+            }
+            return
+        }
+        if (csvMappingConfirmed && parsed.result is CsvPreviewOutcome.Ready) {
+            showCsvPreview(parsed)
+            return
+        }
+        _uiState.update {
+            it.copy(
+                csvImportStatus = CsvImportUiStatus.Mapping,
+                csvMapping = mapping,
+                csvPreview = null,
+                csvImportErrorMessage = null,
+                csvReplaceDialogVisible = false,
+                csvImportConfirmed = false,
+            )
+        }
+    }
+
+    private fun showCsvPreview(parsed: CsvFilePreviewOutcome.Parsed) {
+        val ready = parsed.result as? CsvPreviewOutcome.Ready ?: return
+        val preview = ready.preview
+        _uiState.update {
+            it.copy(
+                csvImportStatus = CsvImportUiStatus.PreviewReady,
+                csvMapping = it.csvMapping?.copy(mappingConfirmed = true),
+                csvPreview = CsvPreviewUiState(
+                    totalSourceRows = preview.totalSourceRows,
+                    validCount = preview.validCount,
+                    invalidCount = preview.invalidCount,
+                    duplicateCount = preview.duplicateCount,
+                    earliestTimestampEpochMillis = preview.earliestTimestampEpochMillis,
+                    latestTimestampEpochMillis = preview.latestTimestampEpochMillis,
+                    columns = preview.columns,
+                    dateColumn = preview.mapping.dateColumn,
+                    weightColumn = preview.mapping.weightColumn,
+                    unitColumn = preview.mapping.unitColumn,
+                    timeColumn = preview.mapping.timeColumn,
+                    defaultUnit = preview.mapping.defaultUnit,
+                    delimiter = preview.delimiter,
+                    dateFormat = preview.dateFormat,
+                    decimalFormat = preview.decimalFormat,
+                    invalidRows = preview.invalidRows,
+                    duplicateRows = preview.duplicateRows,
+                    validOnly = preview.validOnly,
+                    validOnlyAvailable = preview.validOnlyAvailable,
+                    canImport = preview.canImport,
+                    mergeDuplicatesSkipped = parsed.mergeDuplicatesSkipped,
+                    replaceDuplicatesSkipped = parsed.replaceDuplicatesSkipped,
+                ),
+                csvValidOnly = preview.validOnly,
+                csvImportErrorMessage = null,
+                csvReplaceDialogVisible = false,
+                csvImportConfirmed = false,
+            )
+        }
+    }
+
+    private fun resetCsvMappingState() {
+        csvSource = null
+        csvDelimiter = null
+        csvColumnSelection = CsvColumnSelection()
+        csvValueSelection = CsvValueParseSelection()
+        csvValidOnly = false
+        csvMappingConfirmed = false
+        lastCsvParsed = null
+    }
+
+    private fun isCsvBusy(): Boolean {
+        val status = _uiState.value.csvImportStatus
+        return status == CsvImportUiStatus.Reading || status == CsvImportUiStatus.Importing
+    }
+
     private fun publishHeightForm() {
         _uiState.update {
             it.copy(
@@ -593,6 +1028,138 @@ private fun BackupPreviewFailure.toUserMessage(): String = when (this) {
     BackupPreviewFailure.UnsupportedVersion -> "This backup version is not supported."
     BackupPreviewFailure.InvalidFields -> "This backup file contains invalid data."
     BackupPreviewFailure.Unreadable -> "Could not read the selected backup file."
+}
+
+private fun CsvFilePreviewFailure.toUserMessage(): String = when (this) {
+    CsvFilePreviewFailure.FileTooLarge -> "This CSV file is larger than 10 MiB. Choose a smaller file."
+    CsvFilePreviewFailure.Unreadable -> "Could not read the selected CSV file. Choose the file again."
+}
+
+private fun CsvImportFailure.toUserMessage(): String = when (this) {
+    CsvImportFailure.FileTooLarge -> "This CSV file is larger than 10 MiB."
+    CsvImportFailure.Unreadable -> "Could not read the selected CSV file."
+    CsvImportFailure.InvalidFields -> "This CSV file could not be imported."
+    CsvImportFailure.InvalidRows -> "Invalid rows must be resolved or imported with valid-only."
+    CsvImportFailure.DatabaseFailed -> "Could not import the CSV file. Local data was not changed."
+}
+
+private fun CsvPreviewFileError.toUserMessage(): String = when (this) {
+    CsvPreviewFileError.EmptyFile ->
+        "This CSV file is empty. Choose a CSV with a header row and at least one measurement."
+    CsvPreviewFileError.HeaderOnly ->
+        "This CSV file has a header but no measurements. Add rows or choose another file."
+    CsvPreviewFileError.MalformedUtf8 -> "This CSV file is not valid UTF-8. Save it as UTF-8 and try again."
+    CsvPreviewFileError.MalformedQuoting -> "This CSV file has malformed quoting. Fix the quotes or choose another file."
+    CsvPreviewFileError.MissingRequiredColumns ->
+        "This CSV file is missing a date or weight column. Choose a file with date and weight columns, or pick the correct delimiter."
+}
+
+private fun CsvPreviewOutcome.toMappingUiState(
+    selectedDelimiter: CsvDelimiter?,
+    columnSelection: CsvColumnSelection,
+    valueSelection: CsvValueParseSelection,
+): CsvMappingUiState? = when (this) {
+    is CsvPreviewOutcome.Failed -> null
+    is CsvPreviewOutcome.NeedsDelimiterSelection -> CsvMappingUiState(
+        columns = emptyList(),
+        dateColumn = columnSelection.dateColumn,
+        weightColumn = columnSelection.weightColumn,
+        unitColumn = columnSelection.unitColumn,
+        timeColumn = columnSelection.timeColumn,
+        defaultUnit = columnSelection.defaultUnit,
+        unitHint = null,
+        unitRequired = false,
+        delimiter = selectedDelimiter,
+        delimiterCandidates = candidates,
+        dateFormat = valueSelection.dateFormat,
+        decimalFormat = valueSelection.decimalFormat,
+        dateFormatRequired = false,
+        decimalFormatRequired = false,
+        dateFormatCandidates = emptyList(),
+        decimalFormatCandidates = emptyList(),
+        mappingConfirmed = false,
+        canConfirmMapping = false,
+    )
+    is CsvPreviewOutcome.NeedsColumnSelection -> CsvMappingUiState(
+        columns = columns,
+        dateColumn = columnSelection.dateColumn,
+        weightColumn = columnSelection.weightColumn,
+        unitColumn = columnSelection.unitColumn,
+        timeColumn = columnSelection.timeColumn,
+        defaultUnit = columnSelection.defaultUnit,
+        unitHint = suggestions.unitHint,
+        unitRequired = columnSelection.unitColumn == null && columnSelection.defaultUnit == null,
+        delimiter = selectedDelimiter,
+        delimiterCandidates = emptyList(),
+        dateFormat = valueSelection.dateFormat,
+        decimalFormat = valueSelection.decimalFormat,
+        dateFormatRequired = false,
+        decimalFormatRequired = false,
+        dateFormatCandidates = emptyList(),
+        decimalFormatCandidates = emptyList(),
+        mappingConfirmed = false,
+        canConfirmMapping = false,
+    )
+    is CsvPreviewOutcome.NeedsUnitSelection -> CsvMappingUiState(
+        columns = columns,
+        dateColumn = mapping.dateColumn,
+        weightColumn = mapping.weightColumn,
+        unitColumn = mapping.unitColumn,
+        timeColumn = mapping.timeColumn,
+        defaultUnit = columnSelection.defaultUnit,
+        unitHint = unitHint,
+        unitRequired = true,
+        delimiter = selectedDelimiter,
+        delimiterCandidates = emptyList(),
+        dateFormat = valueSelection.dateFormat,
+        decimalFormat = valueSelection.decimalFormat,
+        dateFormatRequired = false,
+        decimalFormatRequired = false,
+        dateFormatCandidates = emptyList(),
+        decimalFormatCandidates = emptyList(),
+        mappingConfirmed = false,
+        canConfirmMapping = false,
+    )
+    is CsvPreviewOutcome.NeedsFormatSelection -> CsvMappingUiState(
+        columns = columns,
+        dateColumn = mapping.dateColumn,
+        weightColumn = mapping.weightColumn,
+        unitColumn = mapping.unitColumn,
+        timeColumn = mapping.timeColumn,
+        defaultUnit = mapping.defaultUnit,
+        unitHint = null,
+        unitRequired = false,
+        delimiter = selectedDelimiter,
+        delimiterCandidates = emptyList(),
+        dateFormat = valueSelection.dateFormat,
+        decimalFormat = valueSelection.decimalFormat,
+        dateFormatRequired = dateFormatRequired,
+        decimalFormatRequired = decimalFormatRequired,
+        dateFormatCandidates = dateFormatCandidates,
+        decimalFormatCandidates = decimalFormatCandidates,
+        mappingConfirmed = false,
+        canConfirmMapping = false,
+    )
+    is CsvPreviewOutcome.Ready -> CsvMappingUiState(
+        columns = preview.columns,
+        dateColumn = preview.mapping.dateColumn,
+        weightColumn = preview.mapping.weightColumn,
+        unitColumn = preview.mapping.unitColumn,
+        timeColumn = preview.mapping.timeColumn,
+        defaultUnit = preview.mapping.defaultUnit,
+        unitHint = null,
+        unitRequired = false,
+        delimiter = preview.delimiter,
+        delimiterCandidates = emptyList(),
+        dateFormat = preview.dateFormat,
+        decimalFormat = preview.decimalFormat,
+        dateFormatRequired = false,
+        decimalFormatRequired = false,
+        dateFormatCandidates = emptyList(),
+        decimalFormatCandidates = emptyList(),
+        mappingConfirmed = false,
+        canConfirmMapping = true,
+    )
 }
 
 private fun BackupImportFailure.toUserMessage(): String = when (this) {

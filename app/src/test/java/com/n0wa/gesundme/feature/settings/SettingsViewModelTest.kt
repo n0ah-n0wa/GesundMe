@@ -4,6 +4,11 @@ import androidx.lifecycle.ViewModelStore
 import com.n0wa.gesundme.domain.backup.BackupExportOutcome
 import com.n0wa.gesundme.domain.backup.BackupImportOutcome
 import com.n0wa.gesundme.domain.backup.BackupPreviewOutcome
+import com.n0wa.gesundme.domain.backup.CsvColumnSelection
+import com.n0wa.gesundme.domain.backup.CsvDelimiter
+import com.n0wa.gesundme.domain.backup.CsvFilePreviewOutcome
+import com.n0wa.gesundme.domain.backup.CsvImportOutcome
+import com.n0wa.gesundme.domain.backup.CsvValueParseSelection
 import com.n0wa.gesundme.domain.backup.ImportMode
 import com.n0wa.gesundme.domain.measurement.HeightSettingsForm
 import com.n0wa.gesundme.domain.model.MeasurementSystem
@@ -11,6 +16,8 @@ import com.n0wa.gesundme.domain.model.WeightUnit
 import com.n0wa.gesundme.domain.repository.BackupExportRepository
 import com.n0wa.gesundme.domain.repository.BackupImportRepository
 import com.n0wa.gesundme.domain.repository.BackupPreviewRepository
+import com.n0wa.gesundme.domain.repository.CsvImportRepository
+import com.n0wa.gesundme.domain.repository.CsvPreviewRepository
 import com.n0wa.gesundme.domain.usecase.GetUserSettingsUseCase
 import com.n0wa.gesundme.domain.usecase.UpdateUserSettingsUseCase
 import com.n0wa.gesundme.testing.FakeReminderGateway
@@ -248,6 +255,8 @@ class SettingsViewModelTest {
             backupExportRepository = UnusedBackupExportRepository,
             backupPreviewRepository = UnusedBackupPreviewRepository,
             backupImportRepository = UnusedBackupImportRepository,
+            csvPreviewRepository = UnusedCsvPreviewRepository,
+            csvImportRepository = UnusedCsvImportRepository,
         )
         viewModelStore.put(viewModel.hashCode().toString(), viewModel)
         return viewModel
@@ -271,4 +280,25 @@ private object UnusedBackupImportRepository : BackupImportRepository {
 
     override suspend fun retrySettingsRestore(sourceUri: String): BackupImportOutcome =
         error("Settings retry is unused in settings form tests")
+}
+
+private object UnusedCsvPreviewRepository : CsvPreviewRepository {
+    override suspend fun preview(
+        sourceUri: String,
+        delimiter: CsvDelimiter?,
+        columnSelection: CsvColumnSelection,
+        valueSelection: CsvValueParseSelection,
+        validOnly: Boolean,
+    ): CsvFilePreviewOutcome = error("CSV preview is unused in settings form tests")
+}
+
+private object UnusedCsvImportRepository : CsvImportRepository {
+    override suspend fun importCsv(
+        sourceUri: String,
+        mode: ImportMode,
+        delimiter: CsvDelimiter?,
+        columnSelection: CsvColumnSelection,
+        valueSelection: CsvValueParseSelection,
+        validOnly: Boolean,
+    ): CsvImportOutcome = error("CSV import is unused in settings form tests")
 }
