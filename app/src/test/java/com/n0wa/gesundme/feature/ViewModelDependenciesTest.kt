@@ -5,6 +5,8 @@ import com.n0wa.gesundme.core.time.DateTimeRangeCalculator
 import com.n0wa.gesundme.domain.repository.BackupExportRepository
 import com.n0wa.gesundme.domain.repository.BackupImportRepository
 import com.n0wa.gesundme.domain.repository.BackupPreviewRepository
+import com.n0wa.gesundme.domain.repository.CsvImportRepository
+import com.n0wa.gesundme.domain.repository.CsvPreviewRepository
 import com.n0wa.gesundme.domain.usecase.AddWeightEntryUseCase
 import com.n0wa.gesundme.domain.usecase.CalculateStatisticsUseCase
 import com.n0wa.gesundme.domain.usecase.DeleteWeightEntryUseCase
@@ -84,6 +86,8 @@ class ViewModelDependenciesTest {
                 BackupExportRepository::class.java,
                 BackupPreviewRepository::class.java,
                 BackupImportRepository::class.java,
+                CsvPreviewRepository::class.java,
+                CsvImportRepository::class.java,
             ),
             constructorTypes(SettingsViewModel::class.java),
         )

@@ -7,10 +7,17 @@ import com.n0wa.gesundme.domain.backup.BackupImportOutcome
 import com.n0wa.gesundme.domain.backup.BackupImportSummary
 import com.n0wa.gesundme.domain.backup.BackupPreviewOutcome
 import com.n0wa.gesundme.domain.backup.BackupRestorePreview
+import com.n0wa.gesundme.domain.backup.CsvColumnSelection
+import com.n0wa.gesundme.domain.backup.CsvDelimiter
+import com.n0wa.gesundme.domain.backup.CsvFilePreviewOutcome
+import com.n0wa.gesundme.domain.backup.CsvImportOutcome
+import com.n0wa.gesundme.domain.backup.CsvValueParseSelection
 import com.n0wa.gesundme.domain.backup.ImportMode
 import com.n0wa.gesundme.domain.repository.BackupExportRepository
 import com.n0wa.gesundme.domain.repository.BackupImportRepository
 import com.n0wa.gesundme.domain.repository.BackupPreviewRepository
+import com.n0wa.gesundme.domain.repository.CsvImportRepository
+import com.n0wa.gesundme.domain.repository.CsvPreviewRepository
 import com.n0wa.gesundme.domain.usecase.GetUserSettingsUseCase
 import com.n0wa.gesundme.domain.usecase.UpdateUserSettingsUseCase
 import com.n0wa.gesundme.testing.FakeReminderGateway
@@ -49,6 +56,8 @@ class SettingsBackupImportViewModelTest {
             backupExportRepository = UnusedExportRepository,
             backupPreviewRepository = previewRepository,
             backupImportRepository = importRepository,
+            csvPreviewRepository = UnusedCsvPreviewRepository,
+            csvImportRepository = UnusedCsvImportRepository,
         )
         viewModelStore.put("settings", viewModel)
     }
@@ -249,5 +258,26 @@ class SettingsBackupImportViewModelTest {
             settingsRetries += sourceUri
             return nextRetryOutcome
         }
+    }
+
+    private object UnusedCsvPreviewRepository : CsvPreviewRepository {
+        override suspend fun preview(
+            sourceUri: String,
+            delimiter: CsvDelimiter?,
+            columnSelection: CsvColumnSelection,
+            valueSelection: CsvValueParseSelection,
+            validOnly: Boolean,
+        ): CsvFilePreviewOutcome = error("CSV preview is unused in import tests")
+    }
+
+    private object UnusedCsvImportRepository : CsvImportRepository {
+        override suspend fun importCsv(
+            sourceUri: String,
+            mode: ImportMode,
+            delimiter: CsvDelimiter?,
+            columnSelection: CsvColumnSelection,
+            valueSelection: CsvValueParseSelection,
+            validOnly: Boolean,
+        ): CsvImportOutcome = error("CSV import is unused in import tests")
     }
 }

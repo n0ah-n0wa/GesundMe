@@ -44,8 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
@@ -63,6 +65,11 @@ import com.n0wa.gesundme.core.notification.PermissionHelper
 import com.n0wa.gesundme.core.security.BiometricAuthHelper
 import com.n0wa.gesundme.domain.backup.BackupImportSummary
 import com.n0wa.gesundme.domain.backup.BackupRestorePreview
+import com.n0wa.gesundme.domain.backup.CsvDateFormat
+import com.n0wa.gesundme.domain.backup.CsvDecimalFormat
+import com.n0wa.gesundme.domain.backup.CsvDelimiter
+import com.n0wa.gesundme.domain.backup.CsvImportSummary
+import com.n0wa.gesundme.domain.backup.CsvWeightUnit
 import com.n0wa.gesundme.domain.backup.ImportMode
 import com.n0wa.gesundme.domain.model.MeasurementSystem
 import com.n0wa.gesundme.feature.settings.SettingsViewModel
@@ -113,6 +120,16 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
             viewModel.onBackupRestoreCancelled()
         } else {
             viewModel.previewBackup(uri.toString())
+        }
+    }
+
+    val csvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) {
+            viewModel.onCsvImportCancelled()
+        } else {
+            viewModel.previewCsv(uri.toString())
         }
     }
 
@@ -255,6 +272,24 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         onConfirmRestoreReplace = viewModel::confirmBackupRestoreReplace,
         onDismissRestoreReplace = viewModel::dismissBackupRestoreReplaceDialog,
         onRetrySettingsRestoreClick = viewModel::retryBackupSettingsRestore,
+        onCsvImportClick = {
+            viewModel.onCsvImportPickerOpened()
+            csvLauncher.launch(CSV_OPEN_DOCUMENT_TYPES)
+        },
+        onCsvDateColumnChange = viewModel::selectCsvDateColumn,
+        onCsvWeightColumnChange = viewModel::selectCsvWeightColumn,
+        onCsvUnitColumnChange = viewModel::selectCsvUnitColumn,
+        onCsvTimeColumnChange = viewModel::selectCsvTimeColumn,
+        onCsvDefaultUnitChange = viewModel::selectCsvDefaultUnit,
+        onCsvDelimiterChange = viewModel::selectCsvDelimiter,
+        onCsvDateFormatChange = viewModel::selectCsvDateFormat,
+        onCsvDecimalFormatChange = viewModel::selectCsvDecimalFormat,
+        onConfirmCsvMappingClick = viewModel::confirmCsvMapping,
+        onCsvValidOnlyChange = viewModel::setCsvValidOnly,
+        onCsvImportModeChange = viewModel::selectCsvImportMode,
+        onCsvImportActionClick = viewModel::requestCsvImport,
+        onConfirmCsvReplace = viewModel::confirmCsvReplace,
+        onDismissCsvReplace = viewModel::dismissCsvReplaceDialog,
     )
 }
 
@@ -279,6 +314,21 @@ fun SettingsScreenContent(
     onConfirmRestoreReplace: () -> Unit = {},
     onDismissRestoreReplace: () -> Unit = {},
     onRetrySettingsRestoreClick: () -> Unit = {},
+    onCsvImportClick: () -> Unit = {},
+    onCsvDateColumnChange: (Int) -> Unit = {},
+    onCsvWeightColumnChange: (Int) -> Unit = {},
+    onCsvUnitColumnChange: (Int?) -> Unit = {},
+    onCsvTimeColumnChange: (Int?) -> Unit = {},
+    onCsvDefaultUnitChange: (CsvWeightUnit) -> Unit = {},
+    onCsvDelimiterChange: (CsvDelimiter) -> Unit = {},
+    onCsvDateFormatChange: (CsvDateFormat) -> Unit = {},
+    onCsvDecimalFormatChange: (CsvDecimalFormat) -> Unit = {},
+    onConfirmCsvMappingClick: () -> Unit = {},
+    onCsvValidOnlyChange: (Boolean) -> Unit = {},
+    onCsvImportModeChange: (ImportMode) -> Unit = {},
+    onCsvImportActionClick: () -> Unit = {},
+    onConfirmCsvReplace: () -> Unit = {},
+    onDismissCsvReplace: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -348,6 +398,29 @@ fun SettingsScreenContent(
                 onConfirmRestoreReplace = onConfirmRestoreReplace,
                 onDismissRestoreReplace = onDismissRestoreReplace,
                 onRetrySettingsRestoreClick = onRetrySettingsRestoreClick,
+                csvImportStatus = uiState.csvImportStatus,
+                csvMapping = uiState.csvMapping,
+                csvImportSummary = uiState.csvImportSummary,
+                csvImportErrorMessage = uiState.csvImportErrorMessage,
+                onCsvImportClick = onCsvImportClick,
+                onCsvDateColumnChange = onCsvDateColumnChange,
+                onCsvWeightColumnChange = onCsvWeightColumnChange,
+                onCsvUnitColumnChange = onCsvUnitColumnChange,
+                onCsvTimeColumnChange = onCsvTimeColumnChange,
+                onCsvDefaultUnitChange = onCsvDefaultUnitChange,
+                onCsvDelimiterChange = onCsvDelimiterChange,
+                onCsvDateFormatChange = onCsvDateFormatChange,
+                onCsvDecimalFormatChange = onCsvDecimalFormatChange,
+                onConfirmCsvMappingClick = onConfirmCsvMappingClick,
+                csvPreview = uiState.csvPreview,
+                csvImportMode = uiState.csvImportMode,
+                csvValidOnly = uiState.csvValidOnly,
+                csvReplaceDialogVisible = uiState.csvReplaceDialogVisible,
+                onCsvValidOnlyChange = onCsvValidOnlyChange,
+                onCsvImportModeChange = onCsvImportModeChange,
+                onCsvImportActionClick = onCsvImportActionClick,
+                onConfirmCsvReplace = onConfirmCsvReplace,
+                onDismissCsvReplace = onDismissCsvReplace,
             )
 
             // Save Button
@@ -575,6 +648,29 @@ private fun DataBackupCard(
     onConfirmRestoreReplace: () -> Unit,
     onDismissRestoreReplace: () -> Unit,
     onRetrySettingsRestoreClick: () -> Unit,
+    csvImportStatus: CsvImportUiStatus,
+    csvMapping: CsvMappingUiState?,
+    csvImportSummary: CsvImportSummary?,
+    csvImportErrorMessage: String?,
+    onCsvImportClick: () -> Unit,
+    onCsvDateColumnChange: (Int) -> Unit,
+    onCsvWeightColumnChange: (Int) -> Unit,
+    onCsvUnitColumnChange: (Int?) -> Unit,
+    onCsvTimeColumnChange: (Int?) -> Unit,
+    onCsvDefaultUnitChange: (CsvWeightUnit) -> Unit,
+    onCsvDelimiterChange: (CsvDelimiter) -> Unit,
+    onCsvDateFormatChange: (CsvDateFormat) -> Unit,
+    onCsvDecimalFormatChange: (CsvDecimalFormat) -> Unit,
+    onConfirmCsvMappingClick: () -> Unit,
+    csvPreview: CsvPreviewUiState?,
+    csvImportMode: ImportMode,
+    csvValidOnly: Boolean,
+    csvReplaceDialogVisible: Boolean,
+    onCsvValidOnlyChange: (Boolean) -> Unit,
+    onCsvImportModeChange: (ImportMode) -> Unit,
+    onCsvImportActionClick: () -> Unit,
+    onConfirmCsvReplace: () -> Unit,
+    onDismissCsvReplace: () -> Unit,
 ) {
     val restoreBusy = restoreStatus == BackupRestoreUiStatus.Selecting ||
         restoreStatus == BackupRestoreUiStatus.Reading ||
@@ -799,6 +895,87 @@ private fun DataBackupCard(
                     modifier = Modifier.testTag("settings_restore_error"),
                 )
             }
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onCsvImportClick,
+                enabled = csvImportStatus != CsvImportUiStatus.Selecting &&
+                    csvImportStatus != CsvImportUiStatus.Reading &&
+                    csvImportStatus != CsvImportUiStatus.Importing,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                    .testTag("settings_import_csv")
+                    .semantics { contentDescription = "Import measurements from CSV" },
+            ) {
+                Text("Import measurements from CSV")
+            }
+            val csvBusy = csvImportStatus == CsvImportUiStatus.Reading ||
+                csvImportStatus == CsvImportUiStatus.Importing
+            if (csvBusy) {
+                Spacer(modifier = Modifier.height(8.dp))
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .testTag("settings_csv_progress")
+                        .semantics {
+                            contentDescription = if (csvImportStatus == CsvImportUiStatus.Importing) {
+                                "Importing CSV measurements"
+                            } else {
+                                "Reading CSV file"
+                            }
+                        },
+                )
+            }
+            csvMapping?.takeIf { csvPreview == null }?.let { mapping ->
+                Spacer(modifier = Modifier.height(8.dp))
+                CsvMappingSection(
+                    mapping = mapping,
+                    enabled = !csvBusy,
+                    onDateColumnChange = onCsvDateColumnChange,
+                    onWeightColumnChange = onCsvWeightColumnChange,
+                    onUnitColumnChange = onCsvUnitColumnChange,
+                    onTimeColumnChange = onCsvTimeColumnChange,
+                    onDefaultUnitChange = onCsvDefaultUnitChange,
+                    onDelimiterChange = onCsvDelimiterChange,
+                    onDateFormatChange = onCsvDateFormatChange,
+                    onDecimalFormatChange = onCsvDecimalFormatChange,
+                    onConfirmMappingClick = onConfirmCsvMappingClick,
+                )
+            }
+            csvPreview?.let { preview ->
+                Spacer(modifier = Modifier.height(8.dp))
+                CsvPreviewSection(
+                    preview = preview,
+                    importMode = csvImportMode,
+                    validOnly = csvValidOnly,
+                    enabled = !csvBusy,
+                    onImportModeChange = onCsvImportModeChange,
+                    onValidOnlyChange = onCsvValidOnlyChange,
+                    onImportClick = onCsvImportActionClick,
+                )
+            }
+            csvImportSummary?.let { summary ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(modifier = Modifier.testTag("settings_csv_import_summary")) {
+                    Text("Added: ${summary.added}")
+                    Text("Input duplicates skipped: ${summary.inputDuplicatesSkipped}")
+                    Text("Existing duplicates skipped: ${summary.existingDuplicatesSkipped}")
+                    Text("Invalid rows skipped: ${summary.skippedInvalidRows}")
+                    Text("Replaced/deleted: ${summary.replacedDeleted}")
+                    Text("CSV import does not change settings.")
+                }
+            }
+            csvImportErrorMessage?.let { message ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = message,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .testTag("settings_csv_error")
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
         }
     }
 
@@ -830,6 +1007,39 @@ private fun DataBackupCard(
                 TextButton(
                     onClick = onDismissRestoreReplace,
                     modifier = Modifier.testTag("settings_replace_confirm_cancel"),
+                ) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    if (csvReplaceDialogVisible) {
+        AlertDialog(
+            onDismissRequest = onDismissCsvReplace,
+            modifier = Modifier.testTag("settings_csv_replace_dialog"),
+            title = { Text("Replace weight history?") },
+            text = {
+                Column {
+                    Text("Replace removes your current weight history.")
+                    if (csvPreview?.validCount == 0) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("This CSV has no valid measurements, so Replace will make your history empty.")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onConfirmCsvReplace,
+                    modifier = Modifier.testTag("settings_csv_replace_confirm_ok"),
+                ) {
+                    Text("Replace history")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onDismissCsvReplace,
+                    modifier = Modifier.testTag("settings_csv_replace_confirm_cancel"),
                 ) {
                     Text("Cancel")
                 }
@@ -1122,4 +1332,339 @@ private fun TimePickerDialog(initialHour: Int, initialMinute: Int, onTimeSelecte
             }
         },
     )
+}
+
+private val CSV_OPEN_DOCUMENT_TYPES = arrayOf(
+    "text/csv",
+    "text/comma-separated-values",
+    "text/plain",
+    "application/vnd.ms-excel",
+)
+
+@Composable
+private fun CsvMappingSection(
+    mapping: CsvMappingUiState,
+    enabled: Boolean,
+    onDateColumnChange: (Int) -> Unit,
+    onWeightColumnChange: (Int) -> Unit,
+    onUnitColumnChange: (Int?) -> Unit,
+    onTimeColumnChange: (Int?) -> Unit,
+    onDefaultUnitChange: (CsvWeightUnit) -> Unit,
+    onDelimiterChange: (CsvDelimiter) -> Unit,
+    onDateFormatChange: (CsvDateFormat) -> Unit,
+    onDecimalFormatChange: (CsvDecimalFormat) -> Unit,
+    onConfirmMappingClick: () -> Unit,
+) {
+    Column(modifier = Modifier.testTag("settings_csv_mapping")) {
+        Text("Confirm CSV columns", style = MaterialTheme.typography.titleSmall)
+        if (mapping.delimiterCandidates.isNotEmpty()) {
+            Text("Choose a delimiter")
+            mapping.delimiterCandidates.forEach { delimiter ->
+                CsvChoiceRow(
+                    label = delimiter.label(),
+                    selected = mapping.delimiter == delimiter,
+                    enabled = enabled,
+                    testTag = "settings_csv_delimiter_${delimiter.name.lowercase()}",
+                    onClick = { onDelimiterChange(delimiter) },
+                )
+            }
+        }
+        if (mapping.columns.isNotEmpty()) {
+            Text("Date column: ${mapping.columns.getOrNull(mapping.dateColumn ?: -1) ?: "not selected"}")
+            mapping.columns.forEachIndexed { index, name ->
+                CsvChoiceRow(
+                    label = name,
+                    selected = mapping.dateColumn == index,
+                    enabled = enabled,
+                    testTag = "settings_csv_date_column_$index",
+                    onClick = { onDateColumnChange(index) },
+                )
+            }
+            Text("Weight column: ${mapping.columns.getOrNull(mapping.weightColumn ?: -1) ?: "not selected"}")
+            mapping.columns.forEachIndexed { index, name ->
+                CsvChoiceRow(
+                    label = name,
+                    selected = mapping.weightColumn == index,
+                    enabled = enabled,
+                    testTag = "settings_csv_weight_column_$index",
+                    onClick = { onWeightColumnChange(index) },
+                )
+            }
+            Text("Unit column")
+            CsvChoiceRow(
+                label = "None",
+                selected = mapping.unitColumn == null,
+                enabled = enabled,
+                testTag = "settings_csv_unit_column_none",
+                onClick = { onUnitColumnChange(null) },
+            )
+            mapping.columns.forEachIndexed { index, name ->
+                CsvChoiceRow(
+                    label = name,
+                    selected = mapping.unitColumn == index,
+                    enabled = enabled,
+                    testTag = "settings_csv_unit_column_$index",
+                    onClick = { onUnitColumnChange(index) },
+                )
+            }
+            Text("Time column")
+            CsvChoiceRow(
+                label = "None",
+                selected = mapping.timeColumn == null,
+                enabled = enabled,
+                testTag = "settings_csv_time_column_none",
+                onClick = { onTimeColumnChange(null) },
+            )
+            mapping.columns.forEachIndexed { index, name ->
+                CsvChoiceRow(
+                    label = name,
+                    selected = mapping.timeColumn == index,
+                    enabled = enabled,
+                    testTag = "settings_csv_time_column_$index",
+                    onClick = { onTimeColumnChange(index) },
+                )
+            }
+        }
+        if (mapping.unitRequired) {
+            Text("Choose kg or lb")
+            mapping.unitHint?.let { hint ->
+                Text("Suggested unit: ${hint.name.lowercase()}")
+            }
+            CsvChoiceRow(
+                label = "kg",
+                selected = mapping.defaultUnit == CsvWeightUnit.KG,
+                enabled = enabled,
+                testTag = "settings_csv_unit_kg",
+                contentDescription = "Choose kg as the CSV weight unit",
+                onClick = { onDefaultUnitChange(CsvWeightUnit.KG) },
+            )
+            CsvChoiceRow(
+                label = "lb",
+                selected = mapping.defaultUnit == CsvWeightUnit.LB,
+                enabled = enabled,
+                testTag = "settings_csv_unit_lb",
+                contentDescription = "Choose lb as the CSV weight unit",
+                onClick = { onDefaultUnitChange(CsvWeightUnit.LB) },
+            )
+        }
+        if (mapping.dateFormatRequired) {
+            Text("Choose a date format")
+            mapping.dateFormatCandidates.forEach { format ->
+                CsvChoiceRow(
+                    label = format.label(),
+                    selected = mapping.dateFormat == format,
+                    enabled = enabled,
+                    testTag = "settings_csv_date_format_${format.name.lowercase()}",
+                    onClick = { onDateFormatChange(format) },
+                )
+            }
+        }
+        if (mapping.decimalFormatRequired) {
+            Text("Choose a decimal format")
+            mapping.decimalFormatCandidates.forEach { format ->
+                CsvChoiceRow(
+                    label = format.label(),
+                    selected = mapping.decimalFormat == format,
+                    enabled = enabled,
+                    testTag = "settings_csv_decimal_${format.name.lowercase()}",
+                    onClick = { onDecimalFormatChange(format) },
+                )
+            }
+        }
+        Button(
+            onClick = onConfirmMappingClick,
+            enabled = enabled && mapping.canConfirmMapping,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                .testTag("settings_csv_confirm_mapping")
+                .semantics { contentDescription = "Confirm CSV mapping" },
+        ) {
+            Text("Confirm mapping")
+        }
+        if (mapping.mappingConfirmed) {
+            Text("Column mapping confirmed. Import has not started.")
+        }
+    }
+}
+
+@Composable
+private fun CsvChoiceRow(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    testTag: String,
+    onClick: () -> Unit,
+    contentDescription: String? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = selected,
+                enabled = enabled,
+                onValueChange = { onClick() },
+                role = Role.RadioButton,
+            )
+            .heightIn(min = GesundMeSpacing.MinTouchTarget)
+            .testTag(testTag)
+            .semantics {
+                if (contentDescription != null) {
+                    this.contentDescription = contentDescription
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Spacer(modifier = Modifier.padding(start = 8.dp))
+        Text(label)
+    }
+}
+
+private fun CsvDelimiter.label(): String = when (this) {
+    CsvDelimiter.COMMA -> "Comma"
+    CsvDelimiter.SEMICOLON -> "Semicolon"
+    CsvDelimiter.TAB -> "Tab"
+}
+
+private fun CsvDateFormat.label(): String = when (this) {
+    CsvDateFormat.ISO -> "yyyy-MM-dd"
+    CsvDateFormat.GERMAN -> "dd.MM.yyyy"
+    CsvDateFormat.US -> "MM/dd/yyyy"
+    CsvDateFormat.DAY_MONTH -> "dd/MM/yyyy"
+}
+
+private fun CsvDecimalFormat.label(): String = when (this) {
+    CsvDecimalFormat.DOT -> "Decimal point"
+    CsvDecimalFormat.COMMA -> "Decimal comma"
+}
+
+@Composable
+private fun CsvPreviewSection(
+    preview: CsvPreviewUiState,
+    importMode: ImportMode,
+    validOnly: Boolean,
+    enabled: Boolean,
+    onImportModeChange: (ImportMode) -> Unit,
+    onValidOnlyChange: (Boolean) -> Unit,
+    onImportClick: () -> Unit,
+) {
+    Column(modifier = Modifier.testTag("settings_csv_preview")) {
+        Text("CSV import preview", style = MaterialTheme.typography.titleSmall)
+        Text("Total rows: ${preview.totalSourceRows}")
+        Text("Valid: ${preview.validCount}")
+        Text("Invalid: ${preview.invalidCount}")
+        Text("Duplicates: ${preview.duplicateCount}")
+        Text("Date range: ${preview.dateRangeLabel()}")
+        Text("Date column: ${preview.columns.getOrNull(preview.dateColumn) ?: "not selected"}")
+        Text("Weight column: ${preview.columns.getOrNull(preview.weightColumn) ?: "not selected"}")
+        Text("Unit column: ${preview.unitColumn?.let { preview.columns.getOrNull(it) } ?: "none"}")
+        Text("Time column: ${preview.timeColumn?.let { preview.columns.getOrNull(it) } ?: "none"}")
+        Text("Unit: ${preview.unitLabel()}")
+        Text("Date format: ${preview.dateFormat?.label() ?: "unresolved"}")
+        Text("Decimal format: ${preview.decimalFormat?.label() ?: "unresolved"}")
+        Text("Duplicates skipped: ${preview.duplicatesSkipped(importMode)}")
+        if (preview.invalidRows.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Column(modifier = Modifier.testTag("settings_csv_invalid_rows")) {
+                Text("Invalid rows")
+                preview.invalidRows.forEach { row ->
+                    Text("Row ${row.sourceRowNumber}: ${row.message}")
+                }
+            }
+        }
+        if (preview.duplicateRows.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Column(modifier = Modifier.testTag("settings_csv_duplicate_rows")) {
+                Text("Duplicate rows")
+                preview.duplicateRows.forEach { row ->
+                    Text("Row ${row.sourceRowNumber}")
+                }
+            }
+        }
+        if (preview.validOnlyAvailable) {
+            Text("Skipped rows: ${preview.invalidCount}")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = GesundMeSpacing.MinTouchTarget),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = validOnly,
+                    onCheckedChange = onValidOnlyChange,
+                    enabled = enabled,
+                    modifier = Modifier
+                        .testTag("settings_csv_valid_only")
+                        .semantics { contentDescription = "Import valid rows only" },
+                )
+                Text("Import valid rows only")
+            }
+        }
+        ImportMode.entries.forEach { mode ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .toggleable(
+                        value = importMode == mode,
+                        enabled = enabled,
+                        onValueChange = { onImportModeChange(mode) },
+                        role = Role.RadioButton,
+                    )
+                    .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                    .testTag("settings_csv_mode_${mode.name.lowercase()}")
+                    .semantics {
+                        contentDescription = if (mode == ImportMode.Merge) {
+                            "Merge with existing history"
+                        } else {
+                            "Replace existing history"
+                        }
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = importMode == mode, onClick = null, enabled = enabled)
+                Spacer(modifier = Modifier.padding(start = 8.dp))
+                Text(
+                    text = if (mode == ImportMode.Merge) {
+                        "Merge with existing history"
+                    } else {
+                        "Replace existing history"
+                    },
+                )
+            }
+        }
+        Text(
+            text = if (importMode == ImportMode.Merge) {
+                "Existing measurements will be kept. Exact duplicates will be skipped."
+            } else {
+                "Replace removes your current weight history."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(
+            onClick = onImportClick,
+            enabled = enabled && preview.canImport,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                .testTag("settings_csv_import")
+                .semantics { contentDescription = "Import measurements" },
+        ) {
+            Text("Import measurements")
+        }
+    }
+}
+
+private fun CsvPreviewUiState.dateRangeLabel(): String {
+    val start = earliestTimestampEpochMillis ?: return "none"
+    val end = latestTimestampEpochMillis ?: return "none"
+    return "${start.toUtcDate()} – ${end.toUtcDate()}"
+}
+
+private fun CsvPreviewUiState.unitLabel(): String = when {
+    unitColumn != null -> "from file"
+    defaultUnit == CsvWeightUnit.KG -> "kg"
+    defaultUnit == CsvWeightUnit.LB -> "lb"
+    else -> "not selected"
 }

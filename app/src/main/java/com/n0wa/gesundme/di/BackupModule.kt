@@ -15,10 +15,16 @@ import com.n0wa.gesundme.data.backup.BackupJsonCodec
 import com.n0wa.gesundme.data.backup.BackupPreviewRepositoryImpl
 import com.n0wa.gesundme.data.backup.BackupValidator
 import com.n0wa.gesundme.data.backup.ContentResolverBackupDocuments
+import com.n0wa.gesundme.data.backup.CsvImportRepositoryImpl
+import com.n0wa.gesundme.data.backup.CsvPreviewRepositoryImpl
 import com.n0wa.gesundme.data.backup.DaoBackupExportSnapshotSource
+import com.n0wa.gesundme.domain.backup.CsvPreviewBuilder
+import com.n0wa.gesundme.domain.backup.CsvValueParser
 import com.n0wa.gesundme.domain.repository.BackupExportRepository
 import com.n0wa.gesundme.domain.repository.BackupImportRepository
 import com.n0wa.gesundme.domain.repository.BackupPreviewRepository
+import com.n0wa.gesundme.domain.repository.CsvImportRepository
+import com.n0wa.gesundme.domain.repository.CsvPreviewRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -46,6 +52,14 @@ abstract class BackupModule {
     @Singleton
     abstract fun bindBackupImportRepository(repository: BackupImportRepositoryImpl): BackupImportRepository
 
+    @Binds
+    @Singleton
+    abstract fun bindCsvPreviewRepository(repository: CsvPreviewRepositoryImpl): CsvPreviewRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCsvImportRepository(repository: CsvImportRepositoryImpl): CsvImportRepository
+
     companion object {
         @Provides
         @Singleton
@@ -62,6 +76,12 @@ abstract class BackupModule {
         @Provides
         @Singleton
         fun provideBackupDocumentIo(): BackupDocumentIo = BackupDocumentIo()
+
+        @Provides
+        @Singleton
+        fun provideCsvPreviewBuilder(clock: ClockProvider): CsvPreviewBuilder = CsvPreviewBuilder(
+            valueParser = CsvValueParser(nowEpochMillis = clock::epochMillis, zoneId = clock::zoneId),
+        )
 
         @Provides
         @Singleton

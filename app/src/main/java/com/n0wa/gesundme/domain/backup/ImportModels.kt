@@ -23,6 +23,8 @@ data class ImportPreview(
         incoming = incoming,
         added = added,
         duplicatesSkipped = duplicatesSkipped,
+        inputDuplicatesSkipped = inputDuplicatesSkipped,
+        existingDuplicatesSkipped = existingDuplicatesSkipped,
         rejectedRows = rejectedRows,
         replacedDeleted = replacedDeleted,
     )
@@ -35,4 +37,6 @@ data class ImportResult(
     val duplicatesSkipped: Int,
     val rejectedRows: Int,
     val replacedDeleted: Int,
+    val inputDuplicatesSkipped: Int = 0,
+    val existingDuplicatesSkipped: Int = 0,
 )
