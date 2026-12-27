@@ -2,6 +2,9 @@ package com.n0wa.gesundme.feature
 
 import com.n0wa.gesundme.core.notification.ReminderGateway
 import com.n0wa.gesundme.core.time.DateTimeRangeCalculator
+import com.n0wa.gesundme.domain.repository.BackupExportRepository
+import com.n0wa.gesundme.domain.repository.BackupImportRepository
+import com.n0wa.gesundme.domain.repository.BackupPreviewRepository
 import com.n0wa.gesundme.domain.usecase.AddWeightEntryUseCase
 import com.n0wa.gesundme.domain.usecase.CalculateStatisticsUseCase
 import com.n0wa.gesundme.domain.usecase.DeleteWeightEntryUseCase
@@ -72,12 +75,15 @@ class ViewModelDependenciesTest {
     }
 
     @Test
-    fun `settings view model depends only on settings use cases and reminder gateway`() {
+    fun `settings view model depends only on settings use cases reminder gateway and backup export`() {
         assertEquals(
             listOf(
                 GetUserSettingsUseCase::class.java,
                 UpdateUserSettingsUseCase::class.java,
                 ReminderGateway::class.java,
+                BackupExportRepository::class.java,
+                BackupPreviewRepository::class.java,
+                BackupImportRepository::class.java,
             ),
             constructorTypes(SettingsViewModel::class.java),
         )

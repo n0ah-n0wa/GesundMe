@@ -24,6 +24,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -44,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -58,9 +61,15 @@ import com.n0wa.gesundme.core.design.theme.GesundMeElevation
 import com.n0wa.gesundme.core.design.theme.GesundMeSpacing
 import com.n0wa.gesundme.core.notification.PermissionHelper
 import com.n0wa.gesundme.core.security.BiometricAuthHelper
+import com.n0wa.gesundme.domain.backup.BackupImportSummary
+import com.n0wa.gesundme.domain.backup.BackupRestorePreview
+import com.n0wa.gesundme.domain.backup.ImportMode
 import com.n0wa.gesundme.domain.model.MeasurementSystem
 import com.n0wa.gesundme.feature.settings.SettingsViewModel
 import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
@@ -85,6 +94,26 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) {
+            viewModel.onBackupExportCancelled()
+        } else {
+            viewModel.exportBackup(uri.toString())
+        }
+    }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) {
+            viewModel.onBackupRestoreCancelled()
+        } else {
+            viewModel.previewBackup(uri.toString())
+        }
     }
 
     // Permission launcher
@@ -212,6 +241,20 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         onSaveClick = {
             viewModel.saveSettings()
         },
+        onExportBackupClick = {
+            viewModel.onBackupExportPickerOpened()
+            exportLauncher.launch(viewModel.suggestedBackupFileName())
+        },
+        onRestoreBackupClick = {
+            viewModel.onBackupRestorePickerOpened()
+            restoreLauncher.launch(arrayOf("application/json", "application/*+json"))
+        },
+        onRestoreModeChange = viewModel::selectBackupRestoreMode,
+        onRestoreSettingsChange = viewModel::setBackupRestoreSettings,
+        onRestoreImportClick = viewModel::requestBackupRestoreImport,
+        onConfirmRestoreReplace = viewModel::confirmBackupRestoreReplace,
+        onDismissRestoreReplace = viewModel::dismissBackupRestoreReplaceDialog,
+        onRetrySettingsRestoreClick = viewModel::retryBackupSettingsRestore,
     )
 }
 
@@ -228,6 +271,14 @@ fun SettingsScreenContent(
     onReminderTimeChange: (Int, Int) -> Unit,
     onPrivacyEnabledChange: (Boolean) -> Unit,
     onSaveClick: () -> Unit,
+    onExportBackupClick: () -> Unit = {},
+    onRestoreBackupClick: () -> Unit = {},
+    onRestoreModeChange: (ImportMode) -> Unit = {},
+    onRestoreSettingsChange: (Boolean) -> Unit = {},
+    onRestoreImportClick: () -> Unit = {},
+    onConfirmRestoreReplace: () -> Unit = {},
+    onDismissRestoreReplace: () -> Unit = {},
+    onRetrySettingsRestoreClick: () -> Unit = {},
 ) {
     Column(
         modifier = Modifier
@@ -276,6 +327,27 @@ fun SettingsScreenContent(
             PrivacyCard(
                 privacyEnabled = pendingPrivacyEnabled ?: uiState.privacyEnabled,
                 onPrivacyEnabledChange = onPrivacyEnabledChange,
+            )
+
+            DataBackupCard(
+                exportStatus = uiState.backupExportStatus,
+                exportSuccessMessage = uiState.backupExportSuccessMessage,
+                exportErrorMessage = uiState.backupExportErrorMessage,
+                restoreStatus = uiState.backupRestoreStatus,
+                restorePreview = uiState.backupRestorePreview,
+                restoreErrorMessage = uiState.backupRestoreErrorMessage,
+                restoreMode = uiState.backupRestoreMode,
+                restoreSettings = uiState.backupRestoreSettings,
+                replaceDialogVisible = uiState.backupRestoreReplaceDialogVisible,
+                restoreSummary = uiState.backupRestoreSummary,
+                onExportBackupClick = onExportBackupClick,
+                onRestoreBackupClick = onRestoreBackupClick,
+                onRestoreModeChange = onRestoreModeChange,
+                onRestoreSettingsChange = onRestoreSettingsChange,
+                onRestoreImportClick = onRestoreImportClick,
+                onConfirmRestoreReplace = onConfirmRestoreReplace,
+                onDismissRestoreReplace = onDismissRestoreReplace,
+                onRetrySettingsRestoreClick = onRetrySettingsRestoreClick,
             )
 
             // Save Button
@@ -482,6 +554,298 @@ private fun heightHelperText(system: MeasurementSystem): String = when (system) 
     MeasurementSystem.METRIC -> "Used for BMI calculation. Enter height in centimetres."
     MeasurementSystem.IMPERIAL -> "Used for BMI calculation. Enter height in feet and inches."
 }
+
+@Composable
+private fun DataBackupCard(
+    exportStatus: BackupExportUiStatus,
+    exportSuccessMessage: String?,
+    exportErrorMessage: String?,
+    restoreStatus: BackupRestoreUiStatus,
+    restorePreview: BackupRestorePreview?,
+    restoreErrorMessage: String?,
+    restoreMode: ImportMode,
+    restoreSettings: Boolean,
+    replaceDialogVisible: Boolean,
+    restoreSummary: BackupImportSummary?,
+    onExportBackupClick: () -> Unit,
+    onRestoreBackupClick: () -> Unit,
+    onRestoreModeChange: (ImportMode) -> Unit,
+    onRestoreSettingsChange: (Boolean) -> Unit,
+    onRestoreImportClick: () -> Unit,
+    onConfirmRestoreReplace: () -> Unit,
+    onDismissRestoreReplace: () -> Unit,
+    onRetrySettingsRestoreClick: () -> Unit,
+) {
+    val restoreBusy = restoreStatus == BackupRestoreUiStatus.Selecting ||
+        restoreStatus == BackupRestoreUiStatus.Reading ||
+        restoreStatus == BackupRestoreUiStatus.Importing
+    val exportEnabled = exportStatus != BackupExportUiStatus.Selecting &&
+        exportStatus != BackupExportUiStatus.Exporting &&
+        restoreStatus != BackupRestoreUiStatus.Importing
+    val restoreEnabled = !restoreBusy
+    val importEnabled = restoreStatus == BackupRestoreUiStatus.PreviewReady
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("settings_data_backup"),
+        shape = MaterialTheme.shapes.small,
+        elevation = CardDefaults.cardElevation(defaultElevation = GesundMeElevation.Card),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(GesundMeSpacing.Medium),
+        ) {
+            Text(
+                text = "Data & Backup",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Backup files contain your personal weight history. Save them in a location you trust.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onExportBackupClick,
+                enabled = exportEnabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                    .testTag("settings_export_backup")
+                    .semantics { contentDescription = "Export backup" },
+            ) {
+                Text("Export backup")
+            }
+            if (exportStatus == BackupExportUiStatus.Exporting) {
+                Spacer(modifier = Modifier.height(8.dp))
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .testTag("settings_backup_progress"),
+                )
+            }
+            exportSuccessMessage?.let { message ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = message,
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("settings_backup_success"),
+                )
+            }
+            exportErrorMessage?.let { message ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = message,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("settings_backup_error"),
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onRestoreBackupClick,
+                enabled = restoreEnabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                    .testTag("settings_restore_backup")
+                    .semantics { contentDescription = "Restore from backup" },
+            ) {
+                Text("Restore from backup")
+            }
+            if (restoreStatus == BackupRestoreUiStatus.Reading) {
+                Spacer(modifier = Modifier.height(8.dp))
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .testTag("settings_restore_progress"),
+                )
+            }
+            if (restoreStatus == BackupRestoreUiStatus.Importing) {
+                Spacer(modifier = Modifier.height(8.dp))
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .testTag("settings_restore_import_progress"),
+                )
+            }
+            restorePreview?.let { preview ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(modifier = Modifier.testTag("settings_backup_preview")) {
+                    Text("Format version: ${preview.formatVersion}")
+                    Text("Created: ${preview.createdAtEpochMillis.toUtcDate()}")
+                    Text("Weight entries: ${preview.entryCount}")
+                    Text("Date range: ${preview.dateRangeLabel()}")
+                    Text("Settings included: ${if (preview.settingsPresent) "yes" else "no"}")
+                    Text("Warnings: ${preview.warningCount}")
+                    Text("Duplicates: ${preview.duplicateCount}")
+                    Text("Duplicates skipped: ${preview.duplicatesSkipped(restoreMode)}")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    ImportMode.entries.forEach { mode ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = restoreMode == mode,
+                                    onValueChange = { onRestoreModeChange(mode) },
+                                    role = Role.RadioButton,
+                                )
+                                .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                                .testTag("settings_restore_mode_${mode.name.lowercase()}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(selected = restoreMode == mode, onClick = null)
+                            Spacer(modifier = Modifier.padding(start = 8.dp))
+                            Text(
+                                text = if (mode == ImportMode.Merge) {
+                                    "Merge with existing history"
+                                } else {
+                                    "Replace existing history"
+                                },
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (restoreMode == ImportMode.Merge) {
+                            "Existing measurements will be kept. Exact duplicates will be skipped."
+                        } else {
+                            "Replace removes your current weight history."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (restoreMode == ImportMode.Replace && preview.entryCount == 0) {
+                        Text(
+                            text = "This backup has no measurements, so Replace will make your history empty.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    Text(
+                        text = "Weight history and settings are saved separately.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = GesundMeSpacing.MinTouchTarget),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = restoreSettings && preview.settingsPresent,
+                            onCheckedChange = onRestoreSettingsChange,
+                            enabled = preview.settingsPresent,
+                            modifier = Modifier.testTag("settings_restore_settings"),
+                        )
+                        Text("Restore settings")
+                    }
+                    if (!preview.settingsPresent) {
+                        Text(
+                            text = "This backup does not include settings.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Button(
+                        onClick = onRestoreImportClick,
+                        enabled = importEnabled,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                            .testTag("settings_restore_import")
+                            .semantics { contentDescription = "Import backup" },
+                    ) {
+                        Text("Import backup")
+                    }
+                }
+            }
+            restoreSummary?.let { summary ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(modifier = Modifier.testTag("settings_import_summary")) {
+                    Text("Added: ${summary.added}")
+                    Text("Duplicates skipped: ${summary.duplicatesSkipped}")
+                    Text("Replaced/deleted: ${summary.replacedDeleted}")
+                    Text("Settings restored: ${if (summary.settingsRestored) "yes" else "no"}")
+                    Text(
+                        text = "Weight history and settings are saved separately.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (restoreStatus == BackupRestoreUiStatus.PartialSettingsFailure) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = onRetrySettingsRestoreClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = GesundMeSpacing.MinTouchTarget)
+                        .testTag("settings_retry_settings_restore")
+                        .semantics { contentDescription = "Retry settings restore" },
+                ) {
+                    Text("Retry settings restore")
+                }
+            }
+            restoreErrorMessage?.let { message ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = message,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.testTag("settings_restore_error"),
+                )
+            }
+        }
+    }
+
+    if (replaceDialogVisible) {
+        AlertDialog(
+            onDismissRequest = onDismissRestoreReplace,
+            modifier = Modifier.testTag("settings_replace_confirm_dialog"),
+            title = { Text("Replace weight history?") },
+            text = {
+                Column {
+                    Text("Replace removes your current weight history.")
+                    if (restorePreview?.entryCount == 0) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("This backup has no measurements, so Replace will make your history empty.")
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Weight history and settings are saved separately.")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onConfirmRestoreReplace,
+                    modifier = Modifier.testTag("settings_replace_confirm_ok"),
+                ) {
+                    Text("Replace history")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = onDismissRestoreReplace,
+                    modifier = Modifier.testTag("settings_replace_confirm_cancel"),
+                ) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+private fun BackupRestorePreview.dateRangeLabel(): String {
+    val start = earliestTimestampEpochMillis ?: return "none"
+    val end = latestTimestampEpochMillis ?: return "none"
+    return "${start.toUtcDate()} – ${end.toUtcDate()}"
+}
+
+private fun Long.toUtcDate(): String =
+    Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate().format(DateTimeFormatter.ISO_LOCAL_DATE)
 
 @Composable
 private fun PrivacyCard(privacyEnabled: Boolean, onPrivacyEnabledChange: (Boolean) -> Unit) {
