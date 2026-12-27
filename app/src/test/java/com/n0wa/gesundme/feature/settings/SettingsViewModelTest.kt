@@ -1,9 +1,16 @@
 package com.n0wa.gesundme.feature.settings
 
 import androidx.lifecycle.ViewModelStore
+import com.n0wa.gesundme.domain.backup.BackupExportOutcome
+import com.n0wa.gesundme.domain.backup.BackupImportOutcome
+import com.n0wa.gesundme.domain.backup.BackupPreviewOutcome
+import com.n0wa.gesundme.domain.backup.ImportMode
 import com.n0wa.gesundme.domain.measurement.HeightSettingsForm
 import com.n0wa.gesundme.domain.model.MeasurementSystem
 import com.n0wa.gesundme.domain.model.WeightUnit
+import com.n0wa.gesundme.domain.repository.BackupExportRepository
+import com.n0wa.gesundme.domain.repository.BackupImportRepository
+import com.n0wa.gesundme.domain.repository.BackupPreviewRepository
 import com.n0wa.gesundme.domain.usecase.GetUserSettingsUseCase
 import com.n0wa.gesundme.domain.usecase.UpdateUserSettingsUseCase
 import com.n0wa.gesundme.testing.FakeReminderGateway
@@ -238,8 +245,30 @@ class SettingsViewModelTest {
             getUserSettings = GetUserSettingsUseCase(settingsRepository),
             updateUserSettings = UpdateUserSettingsUseCase(settingsRepository),
             reminderGateway = reminderGateway,
+            backupExportRepository = UnusedBackupExportRepository,
+            backupPreviewRepository = UnusedBackupPreviewRepository,
+            backupImportRepository = UnusedBackupImportRepository,
         )
         viewModelStore.put(viewModel.hashCode().toString(), viewModel)
         return viewModel
     }
+}
+
+private object UnusedBackupExportRepository : BackupExportRepository {
+    override fun suggestedFileName(): String = "gesundme-backup-2026-06-15.json"
+
+    override suspend fun export(destinationUri: String): BackupExportOutcome =
+        BackupExportOutcome.Success(suggestedFileName = suggestedFileName(), entryCount = 0)
+}
+
+private object UnusedBackupPreviewRepository : BackupPreviewRepository {
+    override suspend fun preview(sourceUri: String): BackupPreviewOutcome = error("Preview is unused in settings form tests")
+}
+
+private object UnusedBackupImportRepository : BackupImportRepository {
+    override suspend fun importBackup(sourceUri: String, mode: ImportMode, restoreSettings: Boolean): BackupImportOutcome =
+        error("Import is unused in settings form tests")
+
+    override suspend fun retrySettingsRestore(sourceUri: String): BackupImportOutcome =
+        error("Settings retry is unused in settings form tests")
 }

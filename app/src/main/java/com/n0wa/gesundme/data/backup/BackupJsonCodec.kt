@@ -24,7 +24,7 @@ import java.nio.charset.CodingErrorAction
  * - Domain rules such as finite positive weight are not applied here.
  */
 @OptIn(ExperimentalSerializationApi::class)
-class BackupJsonCodec {
+class BackupJsonCodec : BackupDocumentEncoder {
     private val json = Json {
         prettyPrint = true
         prettyPrintIndent = "  "
@@ -37,7 +37,7 @@ class BackupJsonCodec {
 
     fun encode(document: BackupDocumentDto): String = json.encodeToString(BackupDocumentDto.serializer(), document)
 
-    fun encodeToUtf8(document: BackupDocumentDto): ByteArray = encode(document).toByteArray(Charsets.UTF_8)
+    override fun encodeToUtf8(document: BackupDocumentDto): ByteArray = encode(document).toByteArray(Charsets.UTF_8)
 
     fun decode(utf8: ByteArray): BackupDecodeResult {
         val text = decodeUtf8(utf8) ?: return BackupDecodeResult.Failure(BackupCodecError.MalformedJson)

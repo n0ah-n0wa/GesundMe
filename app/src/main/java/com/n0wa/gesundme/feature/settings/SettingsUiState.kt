@@ -1,5 +1,8 @@
 package com.n0wa.gesundme.feature.settings
 
+import com.n0wa.gesundme.domain.backup.BackupImportSummary
+import com.n0wa.gesundme.domain.backup.BackupRestorePreview
+import com.n0wa.gesundme.domain.backup.ImportMode
 import com.n0wa.gesundme.domain.model.MeasurementSystem
 import com.n0wa.gesundme.domain.model.WeightUnit
 
@@ -20,4 +23,34 @@ data class SettingsUiState(
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val isSaveEnabled: Boolean = true,
+    val backupExportStatus: BackupExportUiStatus = BackupExportUiStatus.Idle,
+    val backupExportSuccessMessage: String? = null,
+    val backupExportErrorMessage: String? = null,
+    val backupRestoreStatus: BackupRestoreUiStatus = BackupRestoreUiStatus.Idle,
+    val backupRestorePreview: BackupRestorePreview? = null,
+    val backupRestoreErrorMessage: String? = null,
+    val backupRestoreMode: ImportMode = ImportMode.Merge,
+    val backupRestoreSettings: Boolean = false,
+    val backupRestoreReplaceDialogVisible: Boolean = false,
+    val backupRestoreImportConfirmed: Boolean = false,
+    val backupRestoreSummary: BackupImportSummary? = null,
 )
+
+enum class BackupExportUiStatus {
+    Idle,
+    Selecting,
+    Exporting,
+    Success,
+    Error,
+}
+
+enum class BackupRestoreUiStatus {
+    Idle,
+    Selecting,
+    Reading,
+    PreviewReady,
+    Importing,
+    ImportComplete,
+    PartialSettingsFailure,
+    Error,
+}
