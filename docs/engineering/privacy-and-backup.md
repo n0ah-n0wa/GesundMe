@@ -133,7 +133,11 @@ With `allowBackup="true"` and no effective include or exclude rules:
 
 This repository has no restore test. The statements above describe the checked-in configuration and the platform defaults. They are not a measured restore of GesundMe data.
 
-The app has no custom `BackupAgent`. Restore, if it happens, is platform restore of app files. That is separate from any in-app export feature, which this app does not implement.
+The app has no custom `BackupAgent`. Restore, if it happens, is platform restore of app files.
+
+In-app JSON export, JSON restore, and CSV import are a separate user action in Settings. They use the Android document picker and `ContentResolver`. They do not change `allowBackup`, `backup_rules.xml`, or `data_extraction_rules.xml`. A JSON file written to a user-chosen destination is not automatically included in Android Auto Backup, and the app does not upload that file to Google Drive.
+
+JSON backups are readable UTF-8 and are not encrypted by the app. See [backup and CSV import](../backup/user-guide.md) and [backup, restore, and CSV import](backup-restore-and-csv-import.md).
 
 ## Owner decision required
 
@@ -158,6 +162,7 @@ The current implementation does not claim protection against:
 - Copying app-private files from a compromised or unlocked debug environment
 - Screenshots and recents thumbnails after the UI is visible
 - Android cloud backup and device-to-device transfer under the current manifest and XML
+- Reading an exported JSON backup, which is unencrypted readable text
 - Reading Room, DataStore, or SharedPreferences files if those files are obtained outside the UI lock
 
 The app lock hides Compose content until authentication succeeds, except for the launch path where privacy is enabled and no authenticator is available. It does not make the stored files unreadable.

@@ -183,4 +183,6 @@ For a future schema change:
 - [`RoomPersistenceAuditTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/local/RoomPersistenceAuditTest.kt)
 - [`WeightRepositoryImplTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/repository/WeightRepositoryImplTest.kt)
 
-This document does not claim that Room, DataStore, or SharedPreferences are encrypted. Backup policy is unresolved and is recorded in [ADR-0009](../architecture/decisions/ADR-0009-android-backup-and-user-data-privacy.md).
+Imported JSON and CSV measurements are written through the Room import adapter. Canonical kilograms and epoch milliseconds stay the storage format. See [backup, restore, and CSV import](backup-restore-and-csv-import.md).
+
+This document does not claim that Room, DataStore, or SharedPreferences are encrypted. In-app JSON backups are also unencrypted. Android backup policy is unresolved and is recorded in [ADR-0009](../architecture/decisions/ADR-0009-android-backup-and-user-data-privacy.md).

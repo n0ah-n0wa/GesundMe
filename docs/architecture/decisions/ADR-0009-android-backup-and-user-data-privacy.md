@@ -34,6 +34,7 @@ Implication of the observed backup state, not a tested restore:
 
 - With backup enabled and no exclusion rules, Android Auto Backup and device-to-device transfer use the platform default data set.
 - The current repository does not guarantee that weight history or settings remain only on the physical device.
+- Settings also has in-app JSON export/restore and CSV import through the document picker. That file flow is separate from Android Auto Backup and does not change the manifest or backup XML files. JSON backups are readable and are not encrypted by the app.
 
 ## Alternatives considered
 

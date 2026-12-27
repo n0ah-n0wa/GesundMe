@@ -698,9 +698,11 @@ private fun DataBackupCard(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Backup files contain your personal weight history. Save them in a location you trust.",
+                text = "JSON backups contain your personal weight history and are not encrypted by the app. " +
+                    "Save them in a location you trust.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("settings_backup_privacy_notice"),
             )
             Spacer(modifier = Modifier.height(12.dp))
             Button(
@@ -1089,6 +1091,9 @@ private fun PrivacyCard(privacyEnabled: Boolean, onPrivacyEnabledChange: (Boolea
                 Switch(
                     checked = privacyEnabled,
                     onCheckedChange = onPrivacyEnabledChange,
+                    modifier = Modifier
+                        .testTag("settings_privacy_switch")
+                        .semantics { contentDescription = "Privacy protection" },
                 )
             }
         }
@@ -1136,6 +1141,9 @@ private fun ReminderCard(
                 Switch(
                     checked = reminderEnabled,
                     onCheckedChange = onReminderEnabledChange,
+                    modifier = Modifier
+                        .testTag("settings_reminder_switch")
+                        .semantics { contentDescription = "Daily reminders" },
                 )
             }
 

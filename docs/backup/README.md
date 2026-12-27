@@ -2,6 +2,8 @@
 
 This directory is the public interchange contract for in-app backup files. It is independent of the Room schema.
 
+User steps for export, restore, and CSV import: [user guide](user-guide.md). Engineering behavior: [backup, restore, and CSV import](../engineering/backup-restore-and-csv-import.md).
+
 - Schema: [`gesundme-backup-v1.schema.json`](gesundme-backup-v1.schema.json)
 - Draft: JSON Schema **Draft 2020-12**
 - Current `format`: `gesundme-backup`
@@ -21,7 +23,7 @@ Each measurement requires `timestampEpochMillis` and `weightKg`. Settings, when 
 
 `measurementSystem` is `METRIC` or `IMPERIAL`. Height uses the current 1..300 cm domain range. Reminder hour is 0..23 and minute is 0..59. Weight must be a JSON number greater than 0. The current app has no upper weight bound.
 
-The schema does not include local-only state such as Room row ids, display units, privacy lock, or reminder delivery dates.
+The schema does not include local-only state such as Room row ids, display units, privacy lock, or reminder delivery dates. JSON backups are readable and are not encrypted by the app.
 
 ## Unknown keys and future versions
 
@@ -37,7 +39,11 @@ Domain rules that JSON Schema cannot fully express, such as a timestamp before U
 
 No JSON Schema runtime library is added. [`BackupJsonSchemaContractTest`](../../app/src/test/java/com/n0wa/gesundme/data/backup/BackupJsonSchemaContractTest.kt) loads this schema and the fixtures, checks Draft 2020-12, compares schema property names with Kotlin `SerialDescriptor` names, and validates fixtures with a test-only Draft 2020-12 subset interpreter.
 
-A version 1 DTO encode must satisfy the schema. Valid fixtures must round-trip through the codec.
+A version 1 DTO encode must satisfy the schema. Valid fixtures must round-trip through the codec. Valid fixtures must also pass the current `BackupValidator`.
+
+## Examples
+
+The valid fixtures are the version 1 examples. [`valid-full.json`](fixtures/valid-full.json) is a complete backup with measurements and settings. [`valid-without-settings.json`](fixtures/valid-without-settings.json) omits `settings`. [`valid-empty-history.json`](fixtures/valid-empty-history.json) has an empty `weightEntries` array.
 
 ## Fixtures
 

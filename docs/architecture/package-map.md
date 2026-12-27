@@ -72,11 +72,11 @@ Tests: [`StatisticsViewModelTest.kt`](../../app/src/test/java/com/n0wa/gesundme/
 
 | File | Responsibility |
 |---|---|
-| [`SettingsScreen.kt`](../../app/src/main/java/com/n0wa/gesundme/feature/settings/SettingsScreen.kt) | Units, height, reminders, privacy controls |
-| [`SettingsViewModel.kt`](../../app/src/main/java/com/n0wa/gesundme/feature/settings/SettingsViewModel.kt) | Saves settings and schedules or cancels reminders |
+| [`SettingsScreen.kt`](../../app/src/main/java/com/n0wa/gesundme/feature/settings/SettingsScreen.kt) | Units, height, reminders, privacy controls, Data & Backup pickers |
+| [`SettingsViewModel.kt`](../../app/src/main/java/com/n0wa/gesundme/feature/settings/SettingsViewModel.kt) | Saves settings, schedules or cancels reminders, and drives backup/CSV UI state |
 | [`SettingsUiState.kt`](../../app/src/main/java/com/n0wa/gesundme/feature/settings/SettingsUiState.kt) | Settings form state |
 
-Tests: [`SettingsViewModelTest.kt`](../../app/src/test/java/com/n0wa/gesundme/feature/settings/SettingsViewModelTest.kt), [`SettingsScreenComposeTest.kt`](../../app/src/test/java/com/n0wa/gesundme/feature/settings/SettingsScreenComposeTest.kt)
+Tests: [`SettingsViewModelTest.kt`](../../app/src/test/java/com/n0wa/gesundme/feature/settings/SettingsViewModelTest.kt), [`SettingsScreenComposeTest.kt`](../../app/src/test/java/com/n0wa/gesundme/feature/settings/SettingsScreenComposeTest.kt), [`SettingsDataBackupSectionComposeTest.kt`](../../app/src/test/java/com/n0wa/gesundme/feature/settings/SettingsDataBackupSectionComposeTest.kt)
 
 ## `core/design`
 
@@ -130,8 +130,9 @@ Tests: [`DateTimeRangeCalculatorTest.kt`](../../app/src/test/java/com/n0wa/gesun
 | [`usecase/CalculateStatisticsUseCase.kt`](../../app/src/main/java/com/n0wa/gesundme/domain/usecase/CalculateStatisticsUseCase.kt) | Min, max, average, BMI, period change, total change |
 | [`usecase/ValidateWeightEntryUseCase.kt`](../../app/src/main/java/com/n0wa/gesundme/domain/usecase/ValidateWeightEntryUseCase.kt) | Positive weight and non-future timestamp checks |
 | [`measurement/MeasurementConversions.kt`](../../app/src/main/java/com/n0wa/gesundme/domain/measurement/MeasurementConversions.kt) | Canonical conversion constants and helpers |
+| [`backup/`](../../app/src/main/java/com/n0wa/gesundme/domain/backup/) | CSV parsing, Merge/Replace policy, and duplicate identity |
 
-Tests: [`CalculateStatisticsUseCaseTest.kt`](../../app/src/test/java/com/n0wa/gesundme/domain/usecase/CalculateStatisticsUseCaseTest.kt), [`ValidateWeightEntryUseCaseTest.kt`](../../app/src/test/java/com/n0wa/gesundme/domain/usecase/ValidateWeightEntryUseCaseTest.kt), [`MeasurementConversionsTest.kt`](../../app/src/test/java/com/n0wa/gesundme/domain/measurement/MeasurementConversionsTest.kt)
+Tests: [`CalculateStatisticsUseCaseTest.kt`](../../app/src/test/java/com/n0wa/gesundme/domain/usecase/CalculateStatisticsUseCaseTest.kt), [`ValidateWeightEntryUseCaseTest.kt`](../../app/src/test/java/com/n0wa/gesundme/domain/usecase/ValidateWeightEntryUseCaseTest.kt), [`MeasurementConversionsTest.kt`](../../app/src/test/java/com/n0wa/gesundme/domain/measurement/MeasurementConversionsTest.kt), [`CsvValueParserTest.kt`](../../app/src/test/java/com/n0wa/gesundme/domain/backup/CsvValueParserTest.kt)
 
 ## `data`
 
@@ -144,8 +145,9 @@ Tests: [`CalculateStatisticsUseCaseTest.kt`](../../app/src/test/java/com/n0wa/ge
 | [`datastore/UserPreferencesMapper.kt`](../../app/src/main/java/com/n0wa/gesundme/data/datastore/UserPreferencesMapper.kt) | Settings read/write and legacy unit migration |
 | [`repository/WeightRepositoryImpl.kt`](../../app/src/main/java/com/n0wa/gesundme/data/repository/WeightRepositoryImpl.kt) | Room-backed weight repository |
 | [`repository/SettingsRepositoryImpl.kt`](../../app/src/main/java/com/n0wa/gesundme/data/repository/SettingsRepositoryImpl.kt) | DataStore-backed settings repository |
+| [`backup/`](../../app/src/main/java/com/n0wa/gesundme/data/backup/) | JSON codec, SAF document I/O, export, restore, CSV import, and the Room import adapter |
 
-Tests: [`RoomPersistenceAuditTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/local/RoomPersistenceAuditTest.kt), [`WeightEntryDaoTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/local/dao/WeightEntryDaoTest.kt), [`UserPreferencesMapperTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/datastore/UserPreferencesMapperTest.kt)
+Tests: [`RoomPersistenceAuditTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/local/RoomPersistenceAuditTest.kt), [`WeightEntryDaoTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/local/dao/WeightEntryDaoTest.kt), [`UserPreferencesMapperTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/datastore/UserPreferencesMapperTest.kt), [`BackupImportRepositoryTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/backup/BackupImportRepositoryTest.kt)
 
 ## `di`
 
@@ -153,6 +155,7 @@ Tests: [`RoomPersistenceAuditTest.kt`](../../app/src/test/java/com/n0wa/gesundme
 |---|---|
 | [`DatabaseModule.kt`](../../app/src/main/java/com/n0wa/gesundme/di/DatabaseModule.kt) | Room database and DAO |
 | [`RepositoryModule.kt`](../../app/src/main/java/com/n0wa/gesundme/di/RepositoryModule.kt) | Repository bindings and reminder collaborators |
+| [`BackupModule.kt`](../../app/src/main/java/com/n0wa/gesundme/di/BackupModule.kt) | Backup, restore, and CSV import bindings |
 | [`TimeModule.kt`](../../app/src/main/java/com/n0wa/gesundme/di/TimeModule.kt) | `ClockProvider` |
 
 Tests: [`ViewModelDependenciesTest.kt`](../../app/src/test/java/com/n0wa/gesundme/feature/ViewModelDependenciesTest.kt)

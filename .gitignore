@@ -22,7 +22,3 @@ local.properties
 build_error.txt
 build_errors.txt
 build_output.txt
-
-# Uncommitted refactoring playbooks
-GesundMe_Backup_Restore_CSV_Import_Prompt_Pack.md
-GesundMe_Backup_Restore_CSV_Import_Specification.md

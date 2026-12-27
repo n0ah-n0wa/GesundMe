@@ -443,6 +443,55 @@ class SettingsScreenComposeTest {
     }
 
     @Test
+    fun `partial replace settings failure offers settings retry instead of another replace`() {
+        var importClicks = 0
+        var retryClicks = 0
+        composeRule.setContent {
+            MaterialTheme {
+                SettingsScreenContent(
+                    uiState = HeightSettingsForm.fromCanonical(170, MeasurementSystem.METRIC).toUiState().copy(
+                        backupRestoreStatus = BackupRestoreUiStatus.PartialSettingsFailure,
+                        backupRestoreMode = com.n0wa.gesundme.domain.backup.ImportMode.Replace,
+                        backupRestoreSummary = com.n0wa.gesundme.domain.backup.BackupImportSummary(
+                            mode = com.n0wa.gesundme.domain.backup.ImportMode.Replace,
+                            added = 2,
+                            duplicatesSkipped = 0,
+                            replacedDeleted = 3,
+                            settingsRestoreAttempted = true,
+                            settingsRestored = false,
+                        ),
+                        backupRestoreErrorMessage = "Weight history was imported, but settings were not restored.",
+                    ),
+                    pendingPrivacyEnabled = null,
+                    authenticationError = null,
+                    onMeasurementSystemChange = {},
+                    onHeightInputChange = {},
+                    onHeightFeetInputChange = {},
+                    onHeightInchesInputChange = {},
+                    onReminderEnabledChange = {},
+                    onReminderTimeChange = { _, _ -> },
+                    onPrivacyEnabledChange = {},
+                    onSaveClick = {},
+                    onRestoreImportClick = { importClicks += 1 },
+                    onRetrySettingsRestoreClick = { retryClicks += 1 },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Weight history was imported, but settings were not restored.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Replaced/deleted: 3").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Settings restored: no").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_restore_import").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_replace_confirm_dialog").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_retry_settings_restore").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        org.junit.Assert.assertEquals(1, retryClicks)
+        org.junit.Assert.assertEquals(0, importClicks)
+    }
+
+    @Test
     fun `restore blocking error is shown without a preview`() {
         composeRule.setContent {
             MaterialTheme {

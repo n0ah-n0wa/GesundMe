@@ -19,6 +19,8 @@ Non-goals of the current implementation:
 
 Android backup is a separate platform behavior. The manifest currently enables backup, and the backup XML files do not define an include or exclude policy. See [ADR-0009](decisions/ADR-0009-android-backup-and-user-data-privacy.md).
 
+Settings can also export a JSON backup, restore that JSON, and import CSV measurements through the document picker. Those files are not encrypted by the app and are not an app-owned cloud sync. See [backup, restore, and CSV import](../engineering/backup-restore-and-csv-import.md).
+
 ## High-level architecture
 
 ```mermaid
@@ -120,7 +122,7 @@ ViewModels use `@HiltViewModel` and `@Inject` constructors. Each ViewModel recei
 | `feature/weightentry` | Add/edit form, date wheels, time input, save lifecycle | Canonical unit definitions |
 | `feature/entries` | Full history, edit navigation, delete confirmation | Statistics formulas |
 | `feature/statistics` | Period selection, custom range, metrics, chart | Alarm scheduling |
-| `feature/settings` | Measurement system, height, reminders, privacy toggle | Notification posting |
+| `feature/settings` | Measurement system, height, reminders, privacy toggle, Data & Backup actions | Notification posting, document I/O internals |
 
 ## Core ownership
 
