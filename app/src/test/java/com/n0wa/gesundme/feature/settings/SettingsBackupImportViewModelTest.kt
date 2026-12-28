@@ -189,6 +189,44 @@ class SettingsBackupImportViewModelTest {
         assertTrue(viewModel.uiState.value.backupRestoreSummary?.settingsRestored == true)
     }
 
+    @Test
+    fun `partial replace settings failure does not re-run destructive import`() = runTest {
+        importRepository.nextOutcome = BackupImportOutcome.PartialSettingsFailure(
+            summary = BackupImportSummary(
+                mode = ImportMode.Replace,
+                added = 2,
+                duplicatesSkipped = 0,
+                replacedDeleted = 3,
+                settingsRestoreAttempted = true,
+                settingsRestored = false,
+            ),
+            message = "Weight history was imported, but settings were not restored.",
+        )
+        viewModel.previewBackup("content://backup/source.json")
+        viewModel.selectBackupRestoreMode(ImportMode.Replace)
+        viewModel.setBackupRestoreSettings(true)
+        viewModel.requestBackupRestoreImport()
+        viewModel.confirmBackupRestoreReplace()
+
+        assertEquals(BackupRestoreUiStatus.PartialSettingsFailure, viewModel.uiState.value.backupRestoreStatus)
+        assertEquals(ImportMode.Replace, viewModel.uiState.value.backupRestoreSummary?.mode)
+        assertEquals(3, viewModel.uiState.value.backupRestoreSummary?.replacedDeleted)
+        assertEquals(null, viewModel.uiState.value.backupRestorePreview)
+        assertFalse(viewModel.uiState.value.backupRestoreReplaceDialogVisible)
+        assertEquals(
+            "Weight history was imported, but settings were not restored.",
+            viewModel.uiState.value.backupRestoreErrorMessage,
+        )
+
+        viewModel.requestBackupRestoreImport()
+        viewModel.confirmBackupRestoreReplace()
+        viewModel.selectBackupRestoreMode(ImportMode.Replace)
+
+        assertEquals(1, importRepository.imports.size)
+        assertEquals(ImportMode.Replace, importRepository.imports.single().mode)
+        assertEquals(BackupRestoreUiStatus.PartialSettingsFailure, viewModel.uiState.value.backupRestoreStatus)
+    }
+
     private fun importSummary(settingsRestoreAttempted: Boolean = false, settingsRestored: Boolean = false): BackupImportSummary =
         BackupImportSummary(
             mode = ImportMode.Merge,

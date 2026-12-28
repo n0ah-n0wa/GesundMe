@@ -6,6 +6,8 @@ Related architecture notes: [ADR-0006](../architecture/decisions/ADR-0006-inexac
 
 The 15-minute alarm window is a scheduling request. It is not a delivery guarantee.
 
+JSON settings restore can enable, disable, schedule, or cancel reminders through `ReminderGateway`. It does not copy `last_notified_local_date`. See [backup, restore, and CSV import](backup-restore-and-csv-import.md).
+
 ## Lifecycle
 
 ### 1. Enable reminders and request notification permission

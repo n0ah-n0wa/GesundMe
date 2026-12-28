@@ -29,6 +29,13 @@ The app stores its data locally and has no application-managed account, backend,
 - Metric or imperial display, and height in centimetres or feet and inches
 - Optional app lock using biometrics or the device credential, with [limits described below](#data-privacy-and-backup)
 
+**Data and backup**
+
+- Export a readable JSON backup of weight history and portable settings
+- Restore a JSON backup with Merge or Replace, after a preview
+- Import weight measurements from a CSV file
+- JSON backups are not encrypted by the app. Store them in a location you trust.
+
 **Daily reminder**
 
 - Skipped when the current day already has an entry or notifications are not allowed
@@ -37,7 +44,7 @@ The app stores its data locally and has no application-managed account, backend,
 
 ### Deferred features
 
-These are not implemented: nutrition or calorie tracking, workout tracking, Health Connect or wearable sync, accounts, remote APIs, cloud sync, a web dashboard, home-screen widgets, CSV import or export, and social features.
+These are not implemented: nutrition or calorie tracking, workout tracking, Health Connect or wearable sync, accounts, remote APIs, cloud sync, a web dashboard, home-screen widgets, CSV export, and social features.
 
 ### Screenshots
 
@@ -159,10 +166,25 @@ There is no coverage report or threshold. The only instrumentation test is a pac
 
 - **Canonical units:** weight is stored in kilograms, height in centimetres, and timestamps in Unix epoch milliseconds. Changing the display units does not rewrite stored values.
 - **Network:** the app does not request the `INTERNET` permission.
-- **Backup:** `android:allowBackup="true"` is set, and the backup rule files are unmodified samples with no active rules. Weight history and settings are therefore eligible for Android cloud backup and device-to-device transfer. The backup policy is still an owner decision.
+- **In-app files:** Settings can export and restore a JSON backup, and import measurements from CSV. Those files are chosen through the Android document picker. The app does not encrypt them and does not upload them by itself.
+- **Android backup:** `android:allowBackup="true"` is set, and the backup rule files are unmodified samples with no active rules. Weight history and settings are therefore eligible for Android cloud backup and device-to-device transfer. The backup policy is still an owner decision. In-app JSON files are a separate user action. They are not automatically part of Android Auto Backup.
 - **App lock:** the lock only hides the UI and does not encrypt stored data. It does not ask again each time you return to the app. If the device has no usable biometric or screen lock at launch, the app opens without authentication.
 
-Details: [privacy and backup](docs/engineering/privacy-and-backup.md).
+Details: [privacy and backup](docs/engineering/privacy-and-backup.md), [backup and CSV import](docs/backup/user-guide.md).
+
+## Backup and CSV import
+
+Settings **Data & Backup** has three actions.
+
+**Export backup** writes `gesundme-backup-YYYY-MM-DD.json`. The file contains weight entries and portable settings. It does not contain the privacy lock or reminder delivery state.
+
+**Restore from backup** shows a preview first. Merge keeps existing measurements and skips duplicates. Replace deletes current history after a separate confirmation. **Restore settings** starts off. If history is imported and settings restore fails, use **Retry settings restore**. That retry does not import the weights again.
+
+**Import measurements from CSV** reads a spreadsheet export. Keep a header row with date and weight. Choose kg or lb if the file has no unit column. Merge is the default. CSV import does not change settings.
+
+JSON backups contain personal weight history and are not encrypted by the app. Anyone who can open the file can read it. The app does not put the file in Google Drive unless you choose that destination in the system picker.
+
+User guide: [backup and CSV import](docs/backup/user-guide.md). JSON contract: [backup JSON format](docs/backup/README.md).
 
 ## Tech stack
 
@@ -182,7 +204,8 @@ Versions come from [`libs.versions.toml`](gradle/libs.versions.toml), the [Gradl
 Start with the [documentation index](docs/README.md).
 
 - **Architecture:** [overview](docs/architecture/overview.md), [package map](docs/architecture/package-map.md), [decision records](docs/architecture/decisions/README.md)
-- **Engineering:** [data and measurements](docs/engineering/data-and-measurements.md), [time, statistics, and charts](docs/engineering/time-statistics-and-charts.md), [reminders](docs/engineering/reminders.md), [privacy and backup](docs/engineering/privacy-and-backup.md)
+- **Backup:** [user guide](docs/backup/user-guide.md), [JSON format](docs/backup/README.md), [engineering notes](docs/engineering/backup-restore-and-csv-import.md)
+- **Engineering:** [data and measurements](docs/engineering/data-and-measurements.md), [time, statistics, and charts](docs/engineering/time-statistics-and-charts.md), [reminders](docs/engineering/reminders.md), [privacy and backup](docs/engineering/privacy-and-backup.md), [backup, restore, and CSV import](docs/engineering/backup-restore-and-csv-import.md)
 - **Development:** [setup and workflow](docs/development/setup-and-workflow.md), [testing and CI](docs/quality/testing-and-ci.md), [contributing](CONTRIBUTING.md)
 
 Files under [`docs/refactoring/`](docs/refactoring/) are historical records, not current guidance.

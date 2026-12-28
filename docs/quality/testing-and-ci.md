@@ -87,6 +87,23 @@ Mockito-Kotlin is used where a use case needs a mocked repository, for example [
 - [`ReminderDeliveryHandlerTest.kt`](../../app/src/test/java/com/n0wa/gesundme/core/notification/ReminderDeliveryHandlerTest.kt)
 - [`ReminderReconcilerTest.kt`](../../app/src/test/java/com/n0wa/gesundme/core/notification/ReminderReconcilerTest.kt)
 
+### Backup, restore, and CSV import
+
+- [`BackupJsonSchemaContractTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/backup/BackupJsonSchemaContractTest.kt)
+- [`BackupJsonCodecTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/backup/BackupJsonCodecTest.kt)
+- [`BackupValidatorTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/backup/BackupValidatorTest.kt)
+- [`BackupExportCoordinatorTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/backup/BackupExportCoordinatorTest.kt)
+- [`BackupImportRepositoryTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/backup/BackupImportRepositoryTest.kt)
+- [`SettingsRestoreCoordinatorTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/backup/SettingsRestoreCoordinatorTest.kt)
+- [`CsvRecordParserTest.kt`](../../app/src/test/java/com/n0wa/gesundme/domain/backup/CsvRecordParserTest.kt)
+- [`CsvColumnMappingTest.kt`](../../app/src/test/java/com/n0wa/gesundme/domain/backup/CsvColumnMappingTest.kt)
+- [`CsvValueParserTest.kt`](../../app/src/test/java/com/n0wa/gesundme/domain/backup/CsvValueParserTest.kt)
+- [`CsvPreviewBuilderTest.kt`](../../app/src/test/java/com/n0wa/gesundme/domain/backup/CsvPreviewBuilderTest.kt)
+- [`CsvImportRepositoryTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/backup/CsvImportRepositoryTest.kt)
+- [`ImportScreensRefreshIntegrationTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/backup/ImportScreensRefreshIntegrationTest.kt)
+- [`CrossFeatureImportIntegrationTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/backup/CrossFeatureImportIntegrationTest.kt)
+- [`SettingsDataBackupSectionComposeTest.kt`](../../app/src/test/java/com/n0wa/gesundme/feature/settings/SettingsDataBackupSectionComposeTest.kt)
+
 ### UI shell, audits, and samples
 
 - [`NavigationInsetsComposeTest.kt`](../../app/src/test/java/com/n0wa/gesundme/navigation/NavigationInsetsComposeTest.kt)
@@ -98,7 +115,7 @@ Mockito-Kotlin is used where a use case needs a mocked repository, for example [
 - [`RepositoryHygieneAuditTest.kt`](../../app/src/test/java/com/n0wa/gesundme/RepositoryHygieneAuditTest.kt)
 - [`ExampleUnitTest.kt`](../../app/src/test/java/com/n0wa/gesundme/ExampleUnitTest.kt)
 
-There is no dedicated `HomeViewModel` or `WeightEntriesListViewModel` behaviour suite. [`ViewModelDependenciesTest.kt`](../../app/src/test/java/com/n0wa/gesundme/feature/ViewModelDependenciesTest.kt) checks constructor wiring for those ViewModels. Home and entries flows were exercised manually on the emulator in the historical QA report.
+There is no dedicated `HomeViewModel` or `WeightEntriesListViewModel` behaviour suite for ordinary add/edit/delete. [`ViewModelDependenciesTest.kt`](../../app/src/test/java/com/n0wa/gesundme/feature/ViewModelDependenciesTest.kt) checks constructor wiring for those ViewModels. [`ImportScreensRefreshIntegrationTest.kt`](../../app/src/test/java/com/n0wa/gesundme/data/backup/ImportScreensRefreshIntegrationTest.kt) checks that Home, the entries list, and Statistics observe Room after Merge or Replace. Home and entries flows were exercised manually on the emulator in the historical QA report.
 
 ### Instrumentation
 
@@ -184,6 +201,10 @@ A successful Actions run proves the workflow steps on Ubuntu. It does not prove 
 | Settings units, height, reminders, privacy flag | `SettingsViewModelTest`, `SettingsScreenComposeTest`, `HeightSettingsFormTest` | JVM + Robolectric Compose | `testDebugUnitTest` | Biometric prompt on a physical device was not re-checked in the QA report |
 | Reminder schedule and delivery rules | `ReminderSchedulerTest`, `ReminderDeliveryHandlerTest`, `ReminderReconcilerTest` | JVM + Robolectric | `testDebugUnitTest` | Reboot, Doze delay, and notification delivery on a physical device |
 | Room schema preservation | `WeightEntryDaoTest`, `RoomPersistenceAuditTest` | Robolectric | `testDebugUnitTest` | Upgrade from a populated production database on a device |
+| JSON backup export and restore | `BackupExportCoordinatorTest`, `BackupImportRepositoryTest`, `SettingsRestoreCoordinatorTest` | JVM + Robolectric | `testDebugUnitTest` | Physical-device document picker and restore were not recorded |
+| CSV measurement import | `CsvValueParserTest`, `CsvImportRepositoryTest`, CSV Settings tests | JVM + Robolectric | `testDebugUnitTest` | Physical-device CSV picker and Excel exports were not recorded |
+| Import refresh and settings coordination | `ImportScreensRefreshIntegrationTest`, `CrossFeatureImportIntegrationTest` | Robolectric | `testDebugUnitTest` | Physical-device screen refresh after import was not recorded |
+| Physical-device backup and CSV flows | [Manual device checklist](../backup/manual-device-checklist.md) | Manual | Not run in this handoff | All 13 device items remain pending |
 | Insets and scrolling | `NavigationInsetsComposeTest` | Robolectric Compose | `testDebugUnitTest` | Large font scale on a physical device |
 | App package smoke test | `ExampleInstrumentedTest` | Instrumentation | Local `connectedDebugAndroidTest` only | Broader on-device UI coverage is still missing |
 | Formatting, lint, assemblies | Workflow steps | CI / local Gradle | `ktlintCheck`, `lintDebug`, `assembleDebug`, `assembleRelease` | Signed release and Play acceptance are not configured |

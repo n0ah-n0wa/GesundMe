@@ -25,7 +25,7 @@ GesundMe stores data locally and operates without a network dependency.
 - Repository interfaces live in `domain`. Implementations live in `data` and are bound by Hilt.
 - There is no backend client, account model, or sync worker in `app/src/main`.
 
-Canonical units are defined in [ADR-0003](ADR-0003-canonical-measurement-storage.md). Backup of this local data is a separate, unresolved policy. See [ADR-0009](ADR-0009-android-backup-and-user-data-privacy.md).
+Canonical units are defined in [ADR-0003](ADR-0003-canonical-measurement-storage.md). In-app JSON backup and CSV import move files through the document picker. They are not a sync client. Android backup of this local data is a separate, unresolved policy. See [ADR-0009](ADR-0009-android-backup-and-user-data-privacy.md).
 
 ## Alternatives considered
 

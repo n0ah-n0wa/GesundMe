@@ -4,9 +4,14 @@ GesundMe is a single-module Android weight tracker. The Gradle project contains 
 
 These documents describe the current implementation. They do not describe planned features such as nutrition, workouts, Health Connect, accounts, or cloud sync.
 
-## Backup format
+## Backup and CSV import
 
+- [User guide](backup/user-guide.md) — JSON export and restore, CSV preparation, Merge versus Replace, and unencrypted files.
 - [Backup JSON format](backup/README.md) — Draft 2020-12 schema, fixtures, and version 1 unknown-key and future-version semantics.
+- [Backup, restore, and CSV import](engineering/backup-restore-and-csv-import.md) — schema versioning, import architecture, CSV semantics, Room transactions, and DataStore partial failure.
+- [Manual device checklist](backup/manual-device-checklist.md) — physical-device checks. All listed device items are pending until they are actually run.
+
+In-app file backup is separate from Android Auto Backup. See [privacy and backup](engineering/privacy-and-backup.md).
 
 ## Architecture
 
